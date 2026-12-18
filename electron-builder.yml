@@ -1,0 +1,91 @@
+appId: com.pageforge.app
+productName: PageForge
+copyright: Copyright © 2026 PageForge Contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+
+asar: true
+compression: normal
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+  executableName: PageForge
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PageForge
+  uninstallDisplayName: PageForge ${version}
+  artifactName: ${productName}-${version}-setup-${arch}.${ext}
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  darkModeSupport: true
+  extendInfo:
+    NSHumanReadableCopyright: Copyright © 2026 PageForge Contributors
+
+dmg:
+  title: ${productName} ${version}
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: build/icon.png
+  category: Development
+  maintainer: PageForge Contributors <pageforge@users.noreply.github.com>
+  synopsis: Editor HTML visual com modos Design, Código e Dividido
+  description: >-
+    PageForge é um editor HTML WYSIWYG independente, inspirado nos editores visuais
+    clássicos: edição visual (Design), código com realce de sintaxe (Código) e visão
+    dividida sincronizada, com barra Inserir, Inspetor de Propriedades e painéis de
+    Estilos CSS, Elementos AP, Comportamentos, Histórico, Referência, Inspetor de Tags,
+    Frames e Resultados.
+  executableName: pageforge
+  desktop:
+    entry:
+      Name: PageForge
+      Comment: Editor HTML visual (Design, Código e Dividido)
+      Categories: Development;IDE;TextEditor;
+      StartupWMClass: PageForge
+
+appImage:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+
+deb:
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  priority: optional

@@ -1,0 +1,71 @@
+name: Build e empacotamento (Linux, Windows, macOS)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testes e verificação de tipos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  package:
+    name: Empacotar — ${{ matrix.os }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            args: --linux AppImage deb
+          - os: windows-latest
+            platform: win
+            args: --win nsis
+          - os: macos-latest
+            platform: mac
+            args: --mac dmg zip
+    runs-on: ${{ matrix.os }}
+    env:
+      # Builds sem assinatura de código (configure CSC_LINK/APPLE_ID para assinar em produção).
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Empacotar instaladores
+        shell: bash
+        run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Publicar artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-${{ matrix.platform }}-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.blockmap
+            release/latest*.yml
