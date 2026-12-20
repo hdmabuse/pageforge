@@ -6,11 +6,9 @@ const api: PageForgeApi = {
   openFile: () => ipcRenderer.invoke('file:open'),
   readFile: (filePath) => ipcRenderer.invoke('file:read', filePath),
   saveFile: (filePath, content) => ipcRenderer.invoke('file:save', filePath, content),
-  saveFileAs: (defaultPath, content, suggestedName) =>
-    ipcRenderer.invoke('file:saveAs', defaultPath, content, suggestedName),
-  openFolder: () => ipcRenderer.invoke('site:openFolder'),
-  listFiles: (folder) => ipcRenderer.invoke('site:listFiles', folder),
-  checkLocalLinks: (folder, relPaths) => ipcRenderer.invoke('site:checkLinks', folder, relPaths),
+  chooseSavePath: (defaultPath, kind, suggestedName) =>
+    ipcRenderer.invoke('file:chooseSavePath', defaultPath, kind, suggestedName),
+  resolveImage: (src, baseDir) => ipcRenderer.invoke('export:resolveImage', src, baseDir),
   previewHtml: (html, baseDir) => ipcRenderer.invoke('preview:open', html, baseDir),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   loadState: () => ipcRenderer.invoke('state:load'),

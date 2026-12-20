@@ -1,17 +1,12 @@
-/**
- * Utilitários de DOM para o documento HTML (ambiente de renderer/navegador).
- * Toda conversão texto <-> DOM passa por encodeServerBlocks/decodeServerBlocks
- * para preservar blocos de servidor (<?php ... ?>, etc.).
- */
-import { decodeServerBlocks, encodeServerBlocks } from './serverBlocks'
+/** Utilitários de DOM para documentos HTML (ambiente de renderer/navegador). */
 
 export function parseHtmlDocument(html: string): Document {
-  return new DOMParser().parseFromString(encodeServerBlocks(html), 'text/html')
+  return new DOMParser().parseFromString(html, 'text/html')
 }
 
 export function serializeHtmlDocument(doc: Document): string {
   const doctype = doc.doctype ? new XMLSerializer().serializeToString(doc.doctype) : '<!DOCTYPE html>'
-  return decodeServerBlocks(`${doctype}\n${doc.documentElement.outerHTML}`)
+  return `${doctype}\n${doc.documentElement.outerHTML}`
 }
 
 /** Elemento raiz endereçado por path: <body> (o DOMParser devolve <frameset> em document.body quando aplicável). */

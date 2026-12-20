@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Code2, Columns2, Columns3, Frame, Minus, Plus, Rows2, Rows3 } from 'lucide-react'
 import { activeTabOf, useStore } from '../store/editorStore'
 import { refs, type DesignApi } from '../lib/refs'
-import { encodeServerBlocks } from '../lib/serverBlocks'
 import { getElementByPath, getElementPath, serializeHtmlDocument } from '../lib/htmlDom'
+import { dirname, escapeAttr } from '../lib/util'
 
 interface OverlayRect {
   left: number
@@ -150,8 +150,34 @@ function removeTableColumn(table: Element): void {
   }
 }
 
+/** Converte o diretório de um arquivo em URL file:// (para a tag <base> de pré-visualização). */
+function directoryFileUrl(filePath: string): string {
+  const dir = dirname(filePath).replace(/\\/g, '/')
+  const encoded = dir
+    .split('/')
+    .map((seg, i) => (i === 0 && /^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg)))
+    .join('/')
+  if (dir.startsWith('//')) return `file:${encoded.replace(/\/+$/, '')}/`
+  const prefix = /^[A-Za-z]:/.test(dir) ? 'file:///' : 'file://'
+  return `${prefix}${encoded.replace(/\/+$/, '')}/`
+}
+
+/**
+ * Prepara o HTML para o iframe de design injetando uma tag <base> que aponta para a pasta
+ * do documento salvo. Assim imagens e links relativos (inclusive de arquivos Markdown)
+ * aparecem corretamente no modo Design. A tag é removida na serialização e nunca entra no
+ * HTML do documento.
+ */
+function htmlForDesignFrame(html: string, filePath: string | null): string {
+  if (!filePath) return html
+  const baseTag = `<base data-pf-preview-base href="${escapeAttr(directoryFileUrl(filePath))}">`
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (match) => `${match}${baseTag}`)
+  return html
+}
+
 export function DesignCanvas(): React.JSX.Element {
   const html = useStore((s) => activeTabOf(s)?.html ?? '')
+  const filePath = useStore((s) => activeTabOf(s)?.filePath ?? null)
   const selectionPathJson = useStore((s) => JSON.stringify(activeTabOf(s)?.selection?.path ?? null))
   const selectionKey = useStore((s) => activeTabOf(s)?.selection?.key ?? 0)
   const selectionOrigin = useStore((s) => activeTabOf(s)?.selection?.origin ?? null)
@@ -160,7 +186,13 @@ export function DesignCanvas(): React.JSX.Element {
   // arquivos externos e não são editáveis visualmente); mostramos um painel explicativo.
   const framesetDoc = useMemo(() => /<frameset[\s>]/i.test(html), [html])
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const [srcdoc, setSrcdoc] = useState<string>(() => encodeServerBlocks(activeTabOf(useStore.getState())?.html ?? ''))
+  const [srcdoc, setSrcdoc] = useState<string>(() => {
+    const initialTab = activeTabOf(useStore.getState())
+    return htmlForDesignFrame(initialTab?.html ?? '', initialTab?.filePath ?? null)
+  })
+  const filePathRef = useRef<string | null>(filePath)
+  filePathRef.current = filePath
+  const prevFilePathRef = useRef<string | null>(filePath)
   const [overlay, setOverlay] = useState<OverlayState | null>(null)
   const [isFrameset, setIsFrameset] = useState(false)
 
@@ -181,6 +213,18 @@ export function DesignCanvas(): React.JSX.Element {
     const doc = iframeRef.current?.contentDocument
     if (!doc || !doc.documentElement) return null
     try {
+      // Remove temporariamente a tag <base> injetada apenas para pré-visualização.
+      const baseEl = doc.querySelector('base[data-pf-preview-base]')
+      if (baseEl && baseEl.parentNode) {
+        const parent = baseEl.parentNode
+        const next = baseEl.nextSibling
+        parent.removeChild(baseEl)
+        try {
+          return serializeHtmlDocument(doc)
+        } finally {
+          parent.insertBefore(baseEl, next)
+        }
+      }
       return serializeHtmlDocument(doc)
     } catch {
       return null
@@ -566,10 +610,22 @@ export function DesignCanvas(): React.JSX.Element {
     const timer = window.setTimeout(() => {
       lastEmittedRef.current = null
       loadedHtmlRef.current = html
-      setSrcdoc(encodeServerBlocks(html))
+      setSrcdoc(htmlForDesignFrame(html, filePathRef.current))
     }, 130)
     return () => window.clearTimeout(timer)
   }, [html])
+
+  // Ao salvar como / abrir um arquivo com outro caminho, a tag <base> de pré-visualização muda:
+  // recarrega o iframe para que imagens relativas continuem resolvendo a partir da nova pasta.
+  useEffect(() => {
+    if (prevFilePathRef.current === filePath) return
+    prevFilePathRef.current = filePath
+    const state = useStore.getState()
+    const tab = activeTabOf(state)
+    lastEmittedRef.current = null
+    loadedHtmlRef.current = tab?.html ?? ''
+    setSrcdoc(htmlForDesignFrame(tab?.html ?? '', filePath))
+  }, [filePath])
 
   // ------------------------------------------------------------------
   // API imperativa para o store (inserções no modo Design)
@@ -605,7 +661,7 @@ export function DesignCanvas(): React.JSX.Element {
         range.collapse(false)
       }
       try {
-        const fragment = range.createContextualFragment(encodeServerBlocks(rawHtml))
+        const fragment = range.createContextualFragment(rawHtml)
         const lastNode = fragment.lastChild
         const firstElement = fragment.firstElementChild
         const firstIsBlock = !!firstElement && BLOCK_TAGS.has(firstElement.tagName.toLowerCase())

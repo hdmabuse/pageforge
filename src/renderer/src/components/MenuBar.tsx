@@ -5,10 +5,12 @@ import {
   Clock,
   Code2,
   Columns2,
+  Download,
   ExternalLink,
   Eye,
   FileCode2,
   FilePlus2,
+  FileText,
   FolderOpen,
   Info,
   Keyboard,
@@ -16,7 +18,6 @@ import {
   LogOut,
   PanelRight,
   Redo2,
-  RefreshCw,
   Save,
   Search,
   ShieldCheck,
@@ -31,7 +32,6 @@ import { activeTabOf, useStore, type InsertTabId, type PanelId } from '../store/
 import { INSERT_TABS } from '../lib/insertBar'
 import { PANEL_DEFS } from './panels/registry'
 import { runCompatReport, runLinksReport, runSearchReport, runValidationReport } from '../lib/reportActions'
-import { joinPath } from '../lib/util'
 import type { AppInfo } from '../../../shared/api'
 
 interface MenuEntry {
@@ -162,30 +162,33 @@ export function MenuBar(): React.JSX.Element {
           ]
         : [{ label: 'Nenhum documento recente', icon: Clock, disabled: true }]
 
-    const siteEntries: MenuEntry[] = st.siteFolder
-      ? [
-          header(`Arquivos do site (${st.siteFiles.length})`),
-          ...st.siteFiles.slice(0, 14).map((file) => ({
-            label: file,
-            icon: FileCode2,
-            action: () => void useStore.getState().openFileFromPath(joinPath(st.siteFolder as string, file))
-          })),
-          ...(st.siteFiles.length > 14
-            ? [{ label: `… e mais ${st.siteFiles.length - 14} arquivo(s)`, disabled: true }]
-            : [])
-        ]
-      : [header('Nenhuma pasta de site selecionada')]
-
     return [
       {
         id: 'file',
         label: 'Arquivo',
         items: [
           { label: 'Novo documento', shortcut: 'Ctrl+N', icon: FilePlus2, action: () => st.newDocument() },
-          { label: 'Abrir…', shortcut: 'Ctrl+O', icon: FolderOpen, action: () => void st.openFile() },
+          {
+            label: 'Abrir… (HTML ou Markdown)',
+            shortcut: 'Ctrl+O',
+            icon: FolderOpen,
+            action: () => void st.openFile()
+          },
           sep,
           { label: 'Salvar', shortcut: 'Ctrl+S', icon: Save, action: () => void st.saveActive() },
           { label: 'Salvar como…', shortcut: 'Ctrl+Shift+S', icon: Save, action: () => void st.saveActiveAs() },
+          sep,
+          header('Exportar'),
+          {
+            label: 'Exportar como HTML único (imagens embutidas)…',
+            icon: Download,
+            action: () => void useStore.getState().exportSingleFileHtml()
+          },
+          {
+            label: 'Exportar como Markdown (.md)…',
+            icon: FileText,
+            action: () => void useStore.getState().exportMarkdown()
+          },
           sep,
           ...recentEntries,
           sep,
@@ -295,8 +298,7 @@ export function MenuBar(): React.JSX.Element {
           ['Formulários', ['form', 'textfield', 'button', 'list', 'checkbox', 'textarea']],
           ['Texto', ['heading', 'paragraph', 'text-list', 'specialchar']],
           ['HTML', ['hr', 'meta', 'frameset', 'script']],
-          ['Mídia', ['flash', 'shockwave', 'applet', 'plugin', 'video', 'audio', 'iframe']],
-          ['Aplicativo', ['app-recordset', 'app-dynamic-text', 'app-repeat', 'app-insert-form']]
+          ['Mídia', ['flash', 'shockwave', 'applet', 'plugin', 'video', 'audio', 'iframe']]
         ])
       },
       {
@@ -337,21 +339,6 @@ export function MenuBar(): React.JSX.Element {
             icon: Sparkles,
             disabled: true
           }
-        ]
-      },
-      {
-        id: 'site',
-        label: 'Site',
-        items: [
-          { label: 'Abrir pasta do site…', icon: FolderOpen, action: () => void st.chooseSiteFolder() },
-          {
-            label: 'Atualizar lista de arquivos',
-            icon: RefreshCw,
-            disabled: !st.siteFolder,
-            action: () => void useStore.getState().refreshSiteFiles()
-          },
-          sep,
-          ...siteEntries
         ]
       },
       {
@@ -584,7 +571,7 @@ export function MenuBar(): React.JSX.Element {
 function triggerLeft(nav: HTMLElement | null, menuId: string): number {
   if (!nav) return 8
   const buttons = Array.from(nav.querySelectorAll<HTMLButtonElement>('.menu-trigger'))
-  const ids = ['file', 'edit', 'view', 'insert', 'commands', 'site', 'reports', 'help']
+  const ids = ['file', 'edit', 'view', 'insert', 'commands', 'reports', 'help']
   const idx = ids.indexOf(menuId)
   const btn = buttons[idx]
   if (!btn) return 8

@@ -1,57 +1,83 @@
 # PageForge
 
-Editor HTML WYSIWYG independente para **Linux, Windows e macOS**, inspirado nos editores visuais clássicos de páginas web (Design / Código / Dividido). Construído com **Electron + React + TypeScript**, com foco em edição visual e de código sincronizadas, sem depender de servidor ou nuvem.
+Editor **desktop** para **páginas HTML isoladas** e **arquivos Markdown**, para **Linux, Windows e macOS**. Tem modos **Design**, **Código** e **Dividido**, lê `.md` e exporta tanto **Markdown** quanto um **HTML único** (um só arquivo com texto e imagens embutidas, limpo e fácil de ler por pessoas e LLMs).
 
-> **Independência:** PageForge é um projeto de código aberto, sem qualquer vínculo com a Adobe Inc. “Dreamweaver” é marca registrada da Adobe Inc.; nenhum código, ícone, recurso ou ativo proprietário dessa empresa é utilizado aqui. O produto é uma implementação original inspirada em conceitos de editores visuais.
+Construído com **Electron + React + TypeScript**. Não faz gestão de sites nem de servidores: abre, edita, visualiza e exporta documentos isolados.
+
+> **Independência:** PageForge é um projeto de código aberto, sem qualquer vínculo com a Adobe Inc. “Dreamweaver” é marca registrada da Adobe Inc.; nenhum código, ícone, recurso ou ativo proprietário dessa empresa é utilizado aqui.
 
 ---
 
-## Estado da implementação
+## O que o app faz
 
-### Implementado (seções 1 a 4 da especificação)
+### 1. Janela de documento (Design / Código / Dividido)
+- **Design:** edição visual em iframe isolado; scripts não executam. Imagens e links relativos do documento salvo aparecem corretamente na pré-visualização (uma tag `<base>` é injetada só na exibição e removida da serialização).
+- **Código:** CodeMirror 6 com realce de sintaxe HTML/CSS/JS, dobramento, autocompletar, quebra de linha e busca.
+- **Dividido:** os dois lado a lado com **seleção sincronizada** nos dois sentidos (clique no Design → trecho destacado no Código; cursor no Código → elemento destacado no Design), usando offsets reais do parse5.
+- **Seletor de tags** inferior (`<body> › <table> › <tbody> › <tr> › <td> › <img>`), com clique para selecionar o elemento inteiro, além do **tamanho da página** e do **tempo estimado de download em conexão discada de 56 kbps**.
+- Barra rápida sobre a seleção: inserir/remover linhas e colunas de tabela e redimensionar imagens/tabelas por alça. Inserir blocos dentro de `<p>` ou títulos divide o parágrafo automaticamente (HTML sempre válido).
 
-**1. Janela de documento**
-- Modos **Design** (edição visual em iframe isolado e sem executar scripts), **Código** (CodeMirror 6 com realce de sintaxe HTML/CSS/JS, dobramento, autocompletar e quebra de linha) e **Dividido** (os dois lado a lado).
-- **Seleção sincronizada** nos dois sentidos: clicar em um elemento no Design destaca o trecho correspondente no Código; posicionar o cursor no Código destaca o elemento no Design. O mapeamento usa offsets reais do parse5.
-- **Seletor de tags** na parte inferior (`<body> › <table> › <tbody> › <tr> › <td> › <img>`): cada chip seleciona o elemento inteiro; a barra mostra o **tamanho da página** e o **tempo estimado de download em conexão discada de 56 kbps**.
-- Barra rápida sobre a seleção: inserir/remover **linhas e colunas** de tabela com um clique e **redimensionar imagens e tabelas** arrastando a alça no canto.
-- Inserção de blocos dentro de `<p>`/títulos divide o parágrafo automaticamente (HTML sempre válido).
-
-**2. Barra Inserir (Objetos)** — abas **Comum, Layout, Formulários, Texto, HTML, Mídia, Aplicativo**. Cada botão abre um diálogo com os campos do elemento e insere o HTML no ponto do cursor (Design) ou no cursor do código:
+### 2. Barra Inserir
+Abas **Comum, Layout, Formulários, Texto, HTML e Mídia**; cada botão abre um diálogo e insere o HTML no cursor (Design) ou no cursor do código:
 - **Comum:** link, e-mail, imagem, tabela, data (estática ou via script) e comentário.
 - **Layout:** tabela, célula `<td>`, camada (Elemento AP com `position:absolute`, z-index, cor etc.) e `div` em fluxo.
 - **Formulários:** formulário, campo de texto (texto, e-mail, senha, número, data, telefone, pesquisa, URL), botão, lista `select`, caixa de seleção e `textarea`.
 - **Texto:** títulos `h1–h6`, parágrafo, listas (`ul`, `ol`, `dl`) e caracteres especiais.
-- **HTML:** linha horizontal, metadados (`<meta>` no `<head>`, incluindo `refresh`), frames (gera e substitui o documento por um frameset) e scripts (interno/externo, no ponto ou no `<head>`).
-- **Mídia:** Flash (SWF), Shockwave, applet Java, plug-in (`<embed>/<object>`), vídeo HTML5, áudio HTML5 e iframe.
-- **Aplicativo:** registro/Recordset, texto dinâmico, região repetida e formulário de registro, com geração para **PHP + MySQL**, **ASP (VBScript)** e **ColdFusion (CFML)**. Blocos `<?php … ?>` são preservados de ponta a ponta pelo editor visual (codificados como comentários inertes no iframe e restaurados na serialização).
+- **HTML:** linha horizontal, metadados (`<meta>` no `<head>`, incluindo `refresh`), frames (gera e substitui o documento por um frameset) e scripts.
+- **Mídia:** Flash (SWF), Shockwave, applet Java, plug-in (`<embed>/<object>`), vídeo HTML5, áudio HTML5 e iframe. *(Flash/Shockwave/Applets geram apenas a marcação histórica; navegadores atuais não os executam.)*
 
-**3. Inspetor de Propriedades** — painel inferior contextual que muda conforme a seleção:
-- **Texto:** fonte, tamanho, negrito/itálico, cor do texto, cor de fundo, alinhamento, link e destino, ID, classe; para camadas AP, campos de X/Y, largura, altura, z-index e visibilidade.
-- **Imagem:** origem, texto alternativo, largura, altura, borda, alinhamento, link com destino e **mapa de imagem** (diálogo para criar/remover áreas `rect`, `circle`, `poly` ou `default` em `<map>/<area>`).
-- **Tabela** (para `<table>` ou qualquer célula/linha): linhas, colunas, largura, borda, espaçamento interno, espaçamento entre células, cor de fundo, alinhamento, ID e classe.
-- **Página** (com `<body>` selecionado): título, cor de fundo, cor do texto e imagem de fundo.
-- **Formulários, Mídia (inclusive `controls/autoplay/loop/muted`), Quadros (`frame`, `iframe`, `frameset`), elementos genéricos e elementos fora do `<body>`** (orientação para editar no modo Código).
+### 3. Inspetor de Propriedades
+Painel inferior contextual:
+- **Texto:** fonte, tamanho, negrito/itálico, cores, alinhamento, link e destino, ID, classe; para camadas AP: X/Y, largura, altura, z-index e visibilidade.
+- **Imagem:** origem, texto alternativo, largura, altura, borda, alinhamento, link e **mapa de imagem** (`<map>/<area>` com áreas `rect`, `circle`, `poly` ou `default`).
+- **Tabela** (para `<table>` ou qualquer célula/linha): linhas, colunas, largura, borda, espaçamento interno/entre células, cor de fundo, alinhamento, ID e classe.
+- **Página** (`<body>` selecionado): título, cor de fundo, cor do texto e imagem de fundo.
+- **Formulários, Mídia, Quadros (`frame`, `iframe`, `frameset`), genéricos e elementos fora do `<body>`.**
 
-**4. Painéis encaixáveis e flutuantes** (dock à direita, com botão para abrir cada painel em janela flutuante arrastável/redimensionável e encaixar de volta):
-- **Estilos CSS:** criação/edição/exclusão de regras sem escrever sintaxe (seletor + declarações com autocompletar de propriedades, pré-visualização e validação de seletor). Dois modos: **Todas as regras** e **Aplicadas ao elemento** (mostra quais regras correspondem à seleção). Grava no primeiro bloco `<style>` do documento (cria no `<head>` se não existir); regras especiais como `@media` são preservadas e exibidas como itens não editáveis pelo formulário.
-- **Elementos AP (Camadas):** lista os blocos `absolute`/`fixed` (inclusive aninhados), com olho de visibilidade, ordem de sobreposição (z-index), seleção e destaque no código.
-- **Comportamentos:** *espaço reservado* — o módulo completo depende dos detalhes da **seção 6** da especificação (ver “Pendências”).
-- **Histórico:** lista todas as ações com desfazer/refazer por clique, gravando entradas com agrupamento inteligente de digitação. Inclui **gravação de comandos reutilizáveis**: Grave → faça alterações → Pare e salve com um nome → execute o comando depois (reaplica os passos gravados como uma única ação no histórico).
-- **Referência:** manual interno de consulta de HTML, CSS e JavaScript com busca nas três linguagens, categorias, sintaxe, exemplos, observações e link para a MDN no navegador.
-- **Inspetor de Tags:** tabela editável com todos os atributos da tag selecionada (alterar valor, remover, adicionar novos com validação de nome).
-- **Frames:** mostra a estrutura de `<frameset>/<frame>` e lista `<iframe>`, permitindo selecionar cada quadro e editar suas propriedades (src, name, title, scrolling, largura/altura, allowfullscreen, cols/rows…).
-- **Resultados:** busca no código (texto ou expressão regular, com diferenciar maiúsculas), **validação estrutural de HTML** (tags abertas/fechadas, fechamento cruzado, doctype, comentários, voids, com suporte a blocos PHP e conteúdo bruto de script/style), **verificação de links** (âncoras internas, links externos não verificados, links locais verificados contra a pasta do site escolhida) e **compatibilidade com navegadores** (tags/atributos obsoletos, Flash/applets, CSS moderno, HTML5, `const/let`/arrow functions, charset etc.). Clicar em um resultado leva o cursor ao trecho correspondente no editor.
+### 4. Painéis encaixáveis e flutuantes
+Dock à direita; cada painel pode ser aberto em janela flutuante arrastável/redimensionável e encaixado de volta:
+- **Estilos CSS:** criar/editar/excluir regras sem escrever sintaxe (seletor + declarações com autocompletar, pré-visualização e validação). Modos **Todas as regras** e **Aplicadas ao elemento**. Grava no primeiro bloco `<style>` (cria no `<head>` se não existir); regras como `@media` são preservadas e exibidas como itens não editáveis pelo formulário.
+- **Elementos AP (Camadas):** blocos `absolute`/`fixed`, visibilidade, ordem de sobreposição (z-index) e seleção sincronizada.
+- **Comportamentos:** *espaço reservado* — aguarda a seção 6 da especificação original.
+- **Histórico:** desfazer/refazer por clique e **gravação de comandos reutilizáveis** (Gravar → alterações → Parar e salvar → executar depois).
+- **Referência:** manual interno de HTML, CSS e JavaScript com busca, categorias, sintaxe, exemplos, observações e link para a MDN.
+- **Inspetor de Tags:** todos os atributos da tag selecionada em tabela editável (alterar, remover, adicionar).
+- **Frames:** estrutura de `<frameset>/<frame>` e lista de `<iframe>`, com seleção e edição de propriedades.
+- **Resultados:** busca no código (texto ou regex), validação estrutural de HTML, verificação de links e compatibilidade com navegadores. Na verificação de links, âncoras internas (`#id`) são conferidas no documento; links externos e relativos/locais são apenas classificados como não verificados (não há verificação contra uma pasta de site). Clicar em um resultado leva ao trecho no editor.
 
-**Extras:** múltiplas abas com indicação de alterações não salvas, restauração da sessão ao reabrir, abertura/salvamento via diálogos nativos, “Abrir pasta do site” com lista de arquivos no menu Site, visualização no navegador padrão (F5), menus completos (Arquivo, Editar, Exibir, Inserir, Comandos, Site, Relatórios, Ajuda) e atalhos de teclado.
+### 5. Markdown: abrir e exportar
+- **Abrir `.md` / `.markdown` / `.mdown` / `.mkd`:** o Markdown (GFM) é convertido com `marked` em um documento HTML limpo e editável no PageForge. A aba mostra um selo **MD** e o status bar indica **Markdown**.
+- **Salvar (Ctrl+S):** se o arquivo for `.md`/`.markdown`, o conteúdo é convertido de volta para Markdown e gravado no mesmo arquivo; se for `.html`/`.htm`, é gravado como HTML. **Salvar como…** decide o formato pela extensão escolhida (`.md` → Markdown; `.html` → HTML).
+- **Exportar como Markdown…** (menu *Arquivo*, ou *Exportar como Markdown*): gera um `.md` GFM com `turndown` + `turndown-plugin-gfm` — títulos ATX (`#`), listas com `-`, tabelas GFM, `**negrito**`, `*itálico*`, `~~riscado~~`, blocos de código cercados com linguagem, citações e imagens `![alt](src)`. Imagens em data URI permanecem como estão; caminhos relativos permanecem relativos.
+- **Exportar como HTML único…** (botão **Exportar HTML** na barra do documento ou menu *Arquivo*): gera um só arquivo `.html` autocontido, descrito a seguir.
 
-### Pendências / próximos passos
-- **Comportamentos (seção 6)**: o painel existe como placeholder; a lista de comportamentos/eventos será implementada quando a seção 6 for fornecida.
-- **Seções seguintes da especificação** (não recebidas até o momento) podem ser adicionadas sobre a arquitetura atual.
-- **Flash/Shockwave/Applets Java**: apenas a marcação histórica é gerada (esses plugins não executam em navegadores atuais) — o editor não os executa no modo Design.
-- **Framesets**: não têm edição visual (o painel Design mostra um aviso com atalhos para o modo Código e para o painel Frames).
-- **Mapa de imagem**: as áreas são editadas por formulário (coordenadas numéricas), não por desenho direto sobre a imagem.
-- **Links locais** só são verificados quando o documento está salvo e a pasta do site foi escolhida.
+### 6. Formato de exportação HTML único (o que é e por quê)
+
+**Formato escolhido:** HTML5 semântico, UTF-8, com CSS mínimo embutido e **imagens embutidas como data URIs** (`<img src="data:image/…;base64,…">`). É o formato autocontido mais portátil hoje: abre em qualquer navegador sem rede, não depende de um contêiner binário nem de MIME multipart, e é lido por qualquer parser de HTML, navegador ou LLM.
+
+**Como o arquivo é gerado:**
+- Imagens **locais** (caminhos relativos ao documento salvo, absolutos ou `file://`) são lidas do disco e embutidas; limite de **25 MB** por imagem. Imagens **http(s)** são baixadas e embutidas; limite de **15 MB** e timeout de 15 s. Imagens que já são `data:` permanecem como estão.
+- Imagens que não puderem ser lidas/baixadas **mantêm o `src` original** e são listadas como avisos no painel **Resultados** (a exportação não falha por causa delas).
+- **Removido:** scripts, `<style>`/folhas externas (`<link>`), `<iframe>`, `<object>/<embed>`, `<video>/<audio>`, `<canvas>`, SVG inline, controles de formulário (`input`, `button`, `select`, `textarea`…), comentários, atributos de apresentação/comportamento (`class`, `style`, `data-*`, `on*`, `target`, `rel`, `width`…). O `<form>` é desembrulhado (os rótulos/textos internos ficam). Links `javascript:` perdem o `href`.
+- **Mantido:** a estrutura semântica (títulos, parágrafos, listas, tabelas, `figure`/`figcaption`, citações, `pre`/`code`), links `href`, âncoras `id`, `alt`/`title` das imagens, `colspan`/`rowspan`/`scope`, `lang`, `datetime` e `cite`.
+- **Cabeçalho:** `<meta charset="utf-8">`, `viewport`, `<title>` (do documento ou do primeiro `<h1>`) e uma folha de estilo mínima para leitura confortável (claro/escuro e impressão).
+- O nome sugerido é `<nome>.single.html` na mesma pasta do documento.
+
+**Por que não MHTML ou Web Bundles?**
+- **MHTML (`.mht`)**: é MIME multipart; na prática só o Chromium/Edge abre bem, o suporte em Firefox/Safari é ausente ou irregular e ferramentas/LLMs tratam o arquivo como e-mail empacotado, não como HTML.
+- **Web Bundles (`.wbn`)**: contêiner binário CBOR; a navegação experimental foi **removida do Chrome em fevereiro de 2023** e o formato ficou restrito a casos experimentais/IWA — nada amigável a LLMs ou a leitores de HTML.
+- **HTML único com data URIs**: é o que ferramentas consolidadas como o SingleFile produzem; qualquer navegador abre, qualquer parser lê e o texto continua em tags semânticas. O custo é o crescimento de ~33% das imagens em base64 e o fato de LLMs de texto não “verem” a imagem — por isso `alt` e `figcaption` são preservados e o **Markdown** fica disponível como exportação irmã, mais leve para prompts de texto.
+- **Markdown** é o formato mais econômico em tokens para LLMs de texto; para um arquivo único com imagens visíveis, use o HTML único. Os dois podem ser exportados do mesmo documento.
+
+Referências consultadas: [Chrome for Developers — Web Bundles](https://developer.chrome.com/docs/web-platform/web-bundles) (implementação experimental removida em 2023), [SingleFile](https://github.com/gildas-lormeau/SingleFile), [MDN — data URLs](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Basics_of_HTTP/Data_URLs), [MDN — MIME types](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Basics_of_HTTP/MIME_types) e [discussão sobre MHTML no Hacker News](https://news.ycombinator.com/item?id=21433758).
+
+### Extras
+Múltiplas abas com indicação de alterações não salvas; restauração da sessão; visualização no navegador padrão (F5, com `<base>` para o arquivo salvo); menus completos (Arquivo, Editar, Exibir, Inserir, Comandos, Relatórios, Ajuda) e atalhos de teclado.
+
+### Removido nesta simplificação (v0.2.0)
+- Menu **Site**, escolha de pasta de site, lista de arquivos do site e verificação de links contra pasta de site.
+- Aba **Aplicativo** da barra Inserir (Recordset, texto dinâmico, região repetida, formulário de registro) e todo o suporte a geração/preservação de blocos de servidor PHP/ASP/CFML.
+- A verificação de links agora confere apenas âncoras internas e classifica os demais links.
 
 ---
 
@@ -61,16 +87,17 @@ Editor HTML WYSIWYG independente para **Linux, Windows e macOS**, inspirado nos 
 | --- | --- |
 | Shell desktop / empacotamento | Electron 45, electron-vite 5, electron-builder 26 |
 | Interface | React 19 + TypeScript 5.9, CSS próprio (tema escuro) |
-| Editor de código | CodeMirror 6 (`@codemirror/lang-html`, vice-versa CSS/JS) |
-| Mapeamento HTML ↔ código | parse5 8 (offsets de origem de cada nó) |
+| Editor de código | CodeMirror 6 |
+| Mapeamento HTML ↔ código | parse5 8 |
+| Markdown → HTML | `marked` (GFM) |
+| HTML → Markdown | `turndown` + `turndown-plugin-gfm` |
 | Estado | Zustand 5 |
 | Ícones | lucide-react |
-| Testes | Vitest (35 testes unitários de lógica pura) |
-| QA de interface | playwright-core conectado via CDP ao Electron (scripts locais, não versionados) |
+| Testes | Vitest (38 testes: markdown, HTML único, relatórios, sourceMap, diff, util) + `happy-dom` para testes de DOM |
 
 ```
 src/
-  main/index.ts              processo principal: janela, IPC (arquivos, pastas, preview, sessão)
+  main/index.ts              processo principal: janela, IPC (abrir/salvar, escolher caminho, resolver imagens, preview, sessão)
   preload/index.ts           contextBridge → window.pageforge
   shared/api.ts              contrato tipado da API
   renderer/
@@ -78,48 +105,51 @@ src/
     src/
       App.tsx                layout, atalhos globais, persistência de sessão
       components/
-        MenuBar.tsx          menus, ações de site/relatórios, modais Ajuda
-        InsertBar.tsx        barra Inserir
+        MenuBar.tsx          menus (Arquivo com Exportar), Ajuda
+        InsertBar.tsx        barra Inserir (6 abas)
         DocumentTabs.tsx     abas de documentos
-        DocumentWindow.tsx   barra do documento, alternância de modos
-        DesignCanvas.tsx     iframe de design, seleção, overlay, alça de redimensionamento, inserção
+        DocumentWindow.tsx   barra do documento, modos, botões Exportar HTML / Salvar / Visualizar
+        DesignCanvas.tsx     iframe de design, seleção, overlay, alça, inserção, <base> de pré-visualização
         CodeEditor.tsx       CodeMirror e sincronização
         TagBar.tsx           seletor de tags + tamanho/tempo de download
         PropertiesInspector.tsx  inspetor contextual
         ImageMapDialog.tsx   editor de mapa de imagem
         Dock.tsx / FloatingPanels.tsx  painéis encaixáveis e flutuantes
-        GenericDialog.tsx    diálogos de formulário (barra Inserir, gravar comando)
+        GenericDialog.tsx    diálogos de formulário
         controls.tsx         campos reutilizáveis (rascunho/blur, select, cor)
+        StatusBar.tsx        status, modo, selo Markdown
         panels/              CSS, Elementos AP, Comportamentos, Histórico, Referência,
                              Inspetor de Tags, Frames, Resultados + registry
       lib/
-        htmlDom.ts           conversões HTML ↔ DOM (DOMParser) preservando blocos de servidor
-        serverBlocks.ts      round-trip de <?php … ?> no modo Design
-        sourceMap.ts         paths e offsets com parse5 (também usado nos testes em Node)
+        markdown.ts          isMarkdownPath, markdownToHtmlDocument (marked), htmlToMarkdown (turndown + GFM)
+        exportHtml.ts        buildSingleFileHtml: limpeza + imagens em data URI + HTML semântico com CSS mínimo
+        htmlDom.ts           conversões HTML ↔ DOM (DOMParser)
+        sourceMap.ts         paths e offsets com parse5
         reports.ts           busca, validação, links, compatibilidade (funções puras)
         reportActions.ts     ações dos relatórios no store
         cssRules.ts          parsing/escrita de regras CSS via CSSOM
-        insertBar.ts         definição de todos os itens da barra Inserir e diálogos
+        insertBar.ts         itens da barra Inserir e diálogos
         referenceData.ts     conteúdo do manual de referência
         templates.ts         documento novo e layouts de frameset
         diff.ts              edição mínima (splice) para gravação/reprodução de comandos
         refs.ts              pontes imperativas entre store, CodeMirror e iframe
         util.ts              utilitários (bytes, download 56 kbps, cores, caminhos)
-      store/editorStore.ts   estado global (abas, histórico, seleção, painéis, gravação, sessão)
+      store/editorStore.ts   estado global (abas, histórico, seleção, painéis, gravação, exportação, sessão)
       styles/global.css      tema e layout
-tests/                       testes Vitest (serverBlocks, sourceMap, diff, util, reports)
+      types/                 declarações de tipos (turndown-plugin-gfm)
+tests/                       Vitest: markdown, exportHtml (happy-dom), reports, sourceMap, diff, util
 build/                       ícone e entitlements do macOS
 scripts/make-icons.sh        regenera build/icon.png (ImageMagick)
 .github/workflows/build.yml  CI: testes + empacotamento Linux/Windows/macOS
 electron-builder.yml         configuração de instaladores
 ```
 
-### Decisões técnicas relevantes
-- **Design sem poluir o HTML:** o iframe usa `sandbox="allow-same-origin"` (scripts não executam), `document.designMode = 'on'` e nenhum atributo é injetado no documento. A seleção é desenhada por um overlay no documento hospedeiro.
-- **Sincronização robusta:** seleção no Design → path relativo ao `<body>` → offset no parse5 → seleção no CodeMirror; cursor no Código → elemento mais interno no offset → seleção no Design. Eventos de seleção gerados pela sincronização interna do CodeMirror são ignorados até interação real do usuário.
-- **Histórico unificado:** alterações do Design, do Código, de propriedades, de CSS e de inserções passam pelo mesmo histórico por aba; digitação é agrupada em uma única entrada.
-- **Comandos gravados:** cada alteração confirmada vira uma edição mínima (`start`, `removed`, `inserted`). A reprodução reaplica os passos; substituições cujo trecho original não existe mais no mesmo ponto são ignoradas com segurança.
-- **Preservação de PHP:** blocos `<?php … ?>` em conteúdo de texto são convertidos em comentários `<!--dwphp:BASE64-->` dentro do iframe e decodificados em toda serialização; em atributos permanecem intactos.
+### Decisões técnicas
+- **Design sem poluir o HTML:** iframe com `sandbox="allow-same-origin"` (scripts não executam), `document.designMode = 'on'` e nenhum atributo injetado no documento; a seleção é desenhada por overlay no documento hospedeiro. A tag `<base data-pf-preview-base>` existe apenas no iframe e é removida em toda serialização.
+- **Pré-visualização de caminhos relativos:** ao abrir um `.html` ou `.md` salvo, o iframe recebe `<base href="file:///pasta/">`, então imagens relativas aparecem no Design; o preview (F5) grava um arquivo temporário com a mesma base.
+- **Histórico unificado:** Design, Código, propriedades, CSS e inserções passam pelo mesmo histórico por aba; digitação é agrupada.
+- **Comandos gravados:** cada alteração confirmada vira uma edição mínima (`start`, `removed`, `inserted`); a reprodução reaplica os passos e ignora substituições cujo trecho original não existe mais no mesmo ponto.
+- **Exportação HTML única desacoplada:** o núcleo (`buildSingleFileHtml`) só depende de `DOMParser` e de um `resolveImage(src)`; o processo principal resolve arquivos locais/remotos com limites de tamanho e timeout.
 
 ---
 
@@ -129,7 +159,7 @@ Requisitos: **Node.js 20+** (recomendado 22) e npm.
 
 ```bash
 npm install
-npm run dev          # desenvolvimento com hot reload (Electron + Vite)
+npm run dev          # desenvolvimento com hot reload
 npm run build        # compila main, preload e renderer para out/
 npm start            # executa a build de produção
 npm run typecheck    # TypeScript (main/preload/shared + renderer/testes)
@@ -138,20 +168,18 @@ npm test             # testes unitários (Vitest)
 
 ### Gerar instaladores
 
-Os instaladores são gerados com `electron-builder` (configuração em `electron-builder.yml`), sempre a partir de uma build (`npm run build`):
+Configuração em `electron-builder.yml`, sempre a partir de `npm run build`:
 
 | Plataforma | Comando | Artefatos em `release/` |
 | --- | --- | --- |
 | Linux | `npm run dist:linux` | `PageForge-<versão>-x86_64.AppImage` e `PageForge-<versão>-amd64.deb` |
-| Windows | `npm run dist:win` | `PageForge-<versão>-setup-x64.exe` (instalador NSIS, permite escolher pasta, atalhos na área de trabalho e menu Iniciar) |
-| macOS | `npm run dist:mac` | `PageForge-<versão>-x64.dmg`, `PageForge-<versão>-arm64.dmg` e `.zip` (Intel e Apple Silicon) |
+| Windows | `npm run dist:win` | `PageForge-<versão>-setup-x64.exe` (NSIS) |
+| macOS | `npm run dist:mac` | `.dmg` e `.zip` para Intel (`x64`) e Apple Silicon (`arm64`) |
 | Todos (no OS atual) | `npm run dist` | conforme a plataforma |
 
-Observações:
-- **Assinatura de código:** os builds são gerados sem assinatura por padrão. No macOS, o Gatekeeper exibirá aviso (“abrir mesmo assim” em Ajustes → Privacidade e Segurança); no Windows, o SmartScreen pode avisar. Para distribuição pública, configure `CSC_LINK`/`CSC_KEY_PASSWORD` (Windows/macOS) e `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID` (notarização macOS) no ambiente — o `electron-builder.yml` já deixa `hardenedRuntime` e entitlements prontos.
-- **Ícone:** `build/icon.png` (512×512) é usado nas três plataformas; o electron-builder gera `.ico`/`.icns` a partir dele. Para regenerar: `npm run icons` (requer ImageMagick).
-- **CI multi-OS:** `.github/workflows/build.yml` executa `typecheck`, testes e empacotamento em `ubuntu-latest`, `windows-latest` e `macos-latest`, publicando os artefatos de cada plataforma. Como não é possível gerar instaladores de Windows/macOS confiáveis a partir de Linux, o workflow é o caminho recomendado para essas builds (ou execute `npm run dist:win` / `npm run dist:mac` diretamente em cada sistema).
-- Builds deste repositório já verificadas localmente: `AppImage` e `.deb` (Linux x64), além da execução do app empacotado (`release/linux-unpacked/pageforge`) a partir do `app.asar`.
+- **Assinatura:** builds sem assinatura por padrão (SmartScreen no Windows; no macOS use menu de contexto → Abrir ou Ajustes → Privacidade e Segurança). Para distribuição pública, configure `CSC_LINK`/`CSC_KEY_PASSWORD` e as credenciais da Apple no ambiente.
+- **CI multi-OS:** `.github/workflows/build.yml` roda `typecheck`, testes e empacotamento em `ubuntu-latest`, `windows-latest` e `macos-latest`, com argumentos explícitos de arquitetura (`--x64`, `--arm64` no macOS), e publica os artefatos.
+- O repositório é publicado em https://github.com/hdmabuse/pageforge (tag `v0.1.0` corresponde à versão anterior, com gestão de sites e aba Aplicativo; a versão atual é `0.2.0`).
 
 ---
 
@@ -159,8 +187,8 @@ Observações:
 
 | Atalho | Ação |
 | --- | --- |
-| `Ctrl+N` / `Ctrl+O` | Novo documento / abrir arquivo |
-| `Ctrl+S` / `Ctrl+Shift+S` | Salvar / salvar como |
+| `Ctrl+N` / `Ctrl+O` | Novo documento / abrir arquivo (HTML ou Markdown) |
+| `Ctrl+S` / `Ctrl+Shift+S` | Salvar / salvar como (Markdown se `.md`; HTML se `.html`) |
 | `Ctrl+W` | Fechar aba |
 | `Ctrl+Z` / `Ctrl+Y` ou `Ctrl+Shift+Z` | Desfazer / refazer |
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Modos Design / Código / Dividido |
@@ -172,11 +200,12 @@ Observações:
 
 ## Limitações conhecidas
 
-- O editor visual usa o motor do Chromium para interpretar o HTML; documentos malformados são normalizados ao serem editados no modo Design (como em qualquer editor WYSIWYG baseado em navegador).
-- Scripts não são executados no modo Design (use Visualizar/F5). No modo Código eles são preservados intactos.
-- Recursos de servidor (PHP/ASP/CFML) são inseridos como trechos de código; o editor não executa nem valida servidor/banco de dados.
-- O painel **Comportamentos** ainda não aplica efeitos JavaScript — aguarda a seção 6 da especificação.
-- O relatório de compatibilidade é baseado em regras heurísticas (tags/atributos obsoletos, recursos CSS/JS conhecidos), não em um motor de caniuse completo.
+- **Comportamentos:** painel ainda sem efeitos JavaScript (aguarda a especificação original, seção 6).
+- **Markdown:** a conversão é estrutural. Markdown não carrega CSS, classes, `id`, alinhamentos, células mescladas ou HTML de layout complexo; o ida-e-volta preserva títulos, parágrafos, ênfase, links, listas, tabelas simples, imagens, citações e blocos de código, mas descarta estilos inline e scripts.
+- **HTML único:** imagens embutidas em base64 aumentam o arquivo (~33%); LLMs de texto não interpretam a imagem em si (apenas `alt`/legenda). Imagens acima dos limites (25 MB locais / 15 MB remotas), caminhos relativos de documentos não salvos ou URLs inacessíveis não são embutidos e são reportados. O formato final é uma página para leitura, não preserva interatividade, formulários, vídeos ou scripts.
+- **Flash/Shockwave/Applets Java:** apenas marcação histórica; **framesets** não têm edição visual (use o modo Código ou o painel Frames).
+- **Mapa de imagem:** áreas definidas por coordenadas em formulário, não por desenho direto.
+- **Relatório de compatibilidade:** heurístico (tags/atributos obsoletos e recursos CSS/JS conhecidos), não é um caniuse completo.
 
 ## Licença
 

@@ -1,4 +1,4 @@
-import { Code2, Columns2, Eye, ExternalLink, FileCode2, Redo2, Save, Undo2 } from 'lucide-react'
+import { Code2, Columns2, Download, Eye, ExternalLink, FileCode2, FileText, Redo2, Save, Undo2 } from 'lucide-react'
 import { activeTabOf, useStore, type ViewMode } from '../store/editorStore'
 import { CodeEditor } from './CodeEditor'
 import { DesignCanvas } from './DesignCanvas'
@@ -17,6 +17,7 @@ export function DocumentWindow(): React.JSX.Element {
   const undo = useStore((s) => s.undo)
   const redo = useStore((s) => s.redo)
   const saveActive = useStore((s) => s.saveActive)
+  const exportSingleFileHtml = useStore((s) => s.exportSingleFileHtml)
   const previewActive = useStore((s) => s.previewActive)
 
   const canUndo = tab.historyIndex > 0
@@ -73,6 +74,14 @@ export function DocumentWindow(): React.JSX.Element {
         <div className="doc-name">
           <FileCode2 size={13} style={{ flex: '0 0 13px', color: 'var(--text-faint)' }} />
           <strong className="ellipsis">{tab.title}</strong>
+          {tab.sourceFormat === 'markdown' && (
+            <span
+              className="tag-pill accent"
+              title="Arquivo Markdown: o editor converte para HTML e grava de volta em Markdown ao salvar"
+            >
+              <FileText size={10} /> MD
+            </span>
+          )}
           {dirty && <span className="tab-dot" title="Alterações não salvas" />}
           {tab.filePath && (
             <span className="faint ellipsis" title={tab.filePath} style={{ fontSize: 11, maxWidth: 280 }}>
@@ -91,7 +100,15 @@ export function DocumentWindow(): React.JSX.Element {
         <button
           type="button"
           className="btn sm"
-          title="Salvar o documento (Ctrl+S)"
+          title="Exportar como HTML único: um só arquivo .html com texto e imagens embutidas, limpo para leitura por pessoas e LLMs"
+          onClick={() => void exportSingleFileHtml()}
+        >
+          <Download size={13} /> Exportar HTML
+        </button>
+        <button
+          type="button"
+          className="btn sm"
+          title="Salvar o documento (Ctrl+S). Arquivos .md são gravados como Markdown; os demais, como HTML."
           onClick={() => void saveActive()}
         >
           <Save size={13} /> Salvar

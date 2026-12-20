@@ -13,11 +13,8 @@ export interface SaveFileResult {
   error?: string
 }
 
-export interface FolderResult {
-  canceled: boolean
-  folder?: string
-  error?: string
-}
+/** Tipo de arquivo usado no diálogo "Salvar como": página HTML ou documento Markdown. */
+export type SaveKind = 'html' | 'markdown'
 
 export interface AppInfo {
   version: string
@@ -36,15 +33,21 @@ export interface PreviewResult {
   error?: string
 }
 
+export interface ResolveImageResult {
+  ok: boolean
+  dataUri?: string
+  error?: string
+}
+
 export interface PageForgeApi {
   info(): Promise<AppInfo>
   openFile(): Promise<OpenFileResult>
   readFile(filePath: string): Promise<{ ok: boolean; content?: string; error?: string }>
   saveFile(filePath: string, content: string): Promise<{ ok: boolean; error?: string }>
-  saveFileAs(defaultPath: string, content: string, suggestedName?: string): Promise<SaveFileResult>
-  openFolder(): Promise<FolderResult>
-  listFiles(folder: string): Promise<{ ok: boolean; files: string[]; error?: string }>
-  checkLocalLinks(folder: string, relPaths: string[]): Promise<Record<string, boolean>>
+  /** Mostra o diálogo "Salvar como" e devolve apenas o caminho escolhido (sem gravar). */
+  chooseSavePath(defaultPath: string, kind?: SaveKind, suggestedName?: string): Promise<SaveFileResult>
+  /** Lê uma imagem local (relativa a baseDir) ou baixa uma imagem http(s) e devolve como data URI. */
+  resolveImage(src: string, baseDir?: string | null): Promise<ResolveImageResult>
   previewHtml(html: string, baseDir?: string | null): Promise<PreviewResult>
   openExternal(url: string): Promise<void>
   loadState(): Promise<unknown>

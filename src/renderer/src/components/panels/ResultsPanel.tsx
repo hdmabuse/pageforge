@@ -142,8 +142,9 @@ export function ResultsPanel(): React.JSX.Element {
 
       <p className="panel-note">
         Os relatórios são executados sobre o documento ativo. Clique em um resultado com posição para abrir e
-        selecionar o trecho correspondente no editor de código. A verificação de links locais usa a pasta do site e o
-        caminho do documento salvo.
+        selecionar o trecho correspondente no editor de código. Na verificação de links, âncoras internas são
+        conferidas no próprio documento; links externos e relativos/locais são apenas classificados (o PageForge edita
+        páginas isoladas e não gerencia sites nem servidores).
       </p>
     </div>
   )

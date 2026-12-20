@@ -1,9 +1,16 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron'
-import { join, resolve, relative, sep, dirname } from 'node:path'
+import { join, dirname, resolve, extname, isAbsolute } from 'node:path'
 import { promises as fs } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 import os from 'node:os'
-import type { AppInfo, FolderResult, OpenFileResult, PreviewResult, SaveFileResult } from '../shared/api'
+import type {
+  AppInfo,
+  OpenFileResult,
+  PreviewResult,
+  ResolveImageResult,
+  SaveFileResult,
+  SaveKind
+} from '../shared/api'
 
 const isDev = !app.isPackaged
 let mainWindow: BrowserWindow | null = null
@@ -56,6 +63,107 @@ function createWindow(): void {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Imagens para exportação em HTML único (data URIs)
+// ---------------------------------------------------------------------------
+const IMAGE_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.jpe': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.avif': 'image/avif',
+  '.apng': 'image/apng',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff'
+}
+const MAX_LOCAL_IMAGE_BYTES = 25 * 1024 * 1024
+const MAX_REMOTE_IMAGE_BYTES = 15 * 1024 * 1024
+
+/**
+ * Resolve uma imagem referenciada no documento e devolve um data URI:
+ *  - `http(s)://…`: baixa (limite de 15 MB, timeout de 15 s);
+ *  - `file://…`, caminho absoluto ou relativo a `baseDir` (pasta do documento salvo):
+ *    lê do disco (limite de 25 MB).
+ */
+async function resolveImageToDataUri(src: string, baseDir?: string | null): Promise<ResolveImageResult> {
+  const value = (src ?? '').trim()
+  if (!value) return { ok: false, error: 'Origem vazia.' }
+  if (/^data:/i.test(value)) return { ok: true, dataUri: value }
+
+  try {
+    if (/^https?:\/\//i.test(value)) {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 15000)
+      try {
+        const response = await fetch(value, {
+          redirect: 'follow',
+          signal: controller.signal,
+          headers: {
+            Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8',
+            'User-Agent': 'PageForge/0.2'
+          }
+        })
+        if (!response.ok) return { ok: false, error: `HTTP ${response.status}` }
+        const declared = Number(response.headers.get('content-length') ?? '0')
+        if (Number.isFinite(declared) && declared > MAX_REMOTE_IMAGE_BYTES) {
+          return { ok: false, error: 'Imagem remota grande demais (limite de 15 MB).' }
+        }
+        const buffer = Buffer.from(await response.arrayBuffer())
+        if (buffer.byteLength > MAX_REMOTE_IMAGE_BYTES) {
+          return { ok: false, error: 'Imagem remota grande demais (limite de 15 MB).' }
+        }
+        const headerType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+        let urlExt = ''
+        try {
+          urlExt = extname(new URL(value).pathname).toLowerCase()
+        } catch {
+          urlExt = ''
+        }
+        const mime = headerType.startsWith('image/') ? headerType : (IMAGE_MIME[urlExt] ?? '')
+        if (!mime) return { ok: false, error: 'O conteúdo remoto não parece ser uma imagem.' }
+        return { ok: true, dataUri: `data:${mime};base64,${buffer.toString('base64')}` }
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    // Arquivo local.
+    let localPath = value
+    if (/^file:\/\//i.test(localPath)) {
+      localPath = fileURLToPath(localPath)
+    } else {
+      localPath = localPath.split('#')[0].split('?')[0]
+      try {
+        localPath = decodeURIComponent(localPath)
+      } catch {
+        /* mantém o caminho como está */
+      }
+    }
+    let target: string
+    if (isAbsolute(localPath)) target = localPath
+    else if (baseDir) target = resolve(baseDir, localPath)
+    else return { ok: false, error: 'Imagem com caminho relativo: salve o documento antes de exportar.' }
+
+    const stat = await fs.stat(target)
+    if (!stat.isFile()) return { ok: false, error: 'O caminho não é um arquivo.' }
+    if (stat.size > MAX_LOCAL_IMAGE_BYTES) {
+      return { ok: false, error: 'Imagem local grande demais (limite de 25 MB).' }
+    }
+    const mime = IMAGE_MIME[extname(target).toLowerCase()]
+    if (!mime) return { ok: false, error: `Extensão de imagem não reconhecida: ${extname(target) || '(sem extensão)'}` }
+    const buffer = await fs.readFile(target)
+    return { ok: true, dataUri: `data:${mime};base64,${buffer.toString('base64')}` }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    return { ok: false, error: message }
+  }
+}
+
 function registerIpc(): void {
   ipcMain.handle('app:info', (): AppInfo => {
     return {
@@ -73,11 +181,12 @@ function registerIpc(): void {
   ipcMain.handle('file:open', async (): Promise<OpenFileResult> => {
     if (!mainWindow) return { canceled: true }
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Abrir documento HTML',
+      title: 'Abrir documento (HTML ou Markdown)',
       properties: ['openFile'],
       filters: [
-        { name: 'Páginas HTML', extensions: ['html', 'htm', 'xhtml', 'shtml'] },
-        { name: 'Outros arquivos', extensions: ['php', 'asp', 'aspx', 'jsp', 'cfm', 'tpl', 'txt', 'xml', 'css', 'js'] },
+        { name: 'Páginas HTML e Markdown', extensions: ['html', 'htm', 'xhtml', 'md', 'markdown', 'mdown', 'mkd'] },
+        { name: 'Páginas HTML', extensions: ['html', 'htm', 'xhtml'] },
+        { name: 'Markdown', extensions: ['md', 'markdown', 'mdown', 'mkd'] },
         { name: 'Todos os arquivos', extensions: ['*'] }
       ]
     })
@@ -110,80 +219,30 @@ function registerIpc(): void {
   })
 
   ipcMain.handle(
-    'file:saveAs',
-    async (_event, defaultPath: string, content: string, suggestedName?: string): Promise<SaveFileResult> => {
+    'file:chooseSavePath',
+    async (_event, defaultPath: string, kind: SaveKind = 'html', suggestedName?: string): Promise<SaveFileResult> => {
       if (!mainWindow) return { canceled: true }
+      const isMarkdown = kind === 'markdown'
       const result = await dialog.showSaveDialog(mainWindow, {
-        title: 'Salvar como',
-        defaultPath: defaultPath || suggestedName || 'index.html',
-        filters: [
-          { name: 'Páginas HTML', extensions: ['html', 'htm'] },
-          { name: 'Todos os arquivos', extensions: ['*'] }
-        ]
+        title: isMarkdown ? 'Salvar como Markdown' : 'Salvar como HTML',
+        defaultPath: defaultPath || suggestedName || (isMarkdown ? 'documento.md' : 'index.html'),
+        filters: isMarkdown
+          ? [
+              { name: 'Markdown', extensions: ['md', 'markdown'] },
+              { name: 'Todos os arquivos', extensions: ['*'] }
+            ]
+          : [
+              { name: 'Páginas HTML', extensions: ['html', 'htm'] },
+              { name: 'Todos os arquivos', extensions: ['*'] }
+            ]
       })
       if (result.canceled || !result.filePath) return { canceled: true }
-      try {
-        await fs.mkdir(dirname(result.filePath), { recursive: true })
-        await fs.writeFile(result.filePath, content, 'utf8')
-        return { canceled: false, filePath: result.filePath }
-      } catch (err) {
-        return { canceled: false, error: String(err) }
-      }
+      return { canceled: false, filePath: result.filePath }
     }
   )
 
-  ipcMain.handle('site:openFolder', async (): Promise<FolderResult> => {
-    if (!mainWindow) return { canceled: true }
-    const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Escolher pasta do site',
-      properties: ['openDirectory', 'createDirectory']
-    })
-    if (result.canceled || result.filePaths.length === 0) return { canceled: true }
-    return { canceled: false, folder: result.filePaths[0] }
-  })
-
-  ipcMain.handle('site:listFiles', async (_event, folder: string) => {
-    try {
-      const files: string[] = []
-      const skipped = new Set(['node_modules', '.git', '.svn', '.hg', '.idea', '.vscode', '__MACOSX'])
-      const walk = async (dir: string, rel: string, depth: number): Promise<void> => {
-        if (depth > 8) return
-        const entries = await fs.readdir(dir, { withFileTypes: true })
-        for (const entry of entries) {
-          if (entry.name.startsWith('.') && entry.name !== '.htaccess') continue
-          if (skipped.has(entry.name)) continue
-          const childRel = rel ? `${rel}/${entry.name}` : entry.name
-          if (entry.isDirectory()) await walk(join(dir, entry.name), childRel, depth + 1)
-          else if (entry.isFile()) files.push(childRel)
-        }
-      }
-      await walk(folder, '', 0)
-      files.sort()
-      return { ok: true, files: files.slice(0, 5000) }
-    } catch (err) {
-      return { ok: false, files: [], error: String(err) }
-    }
-  })
-
-  ipcMain.handle('site:checkLinks', async (_event, folder: string, relPaths: string[]) => {
-    const out: Record<string, boolean> = {}
-    const root = resolve(folder)
-    for (const rel of relPaths) {
-      const clean = rel.split(/[?#]/)[0].replace(/^\/+/, '')
-      const target = resolve(root, clean)
-      const inside = target === root || (!relative(root, target).startsWith('..') && !relative(root, target).includes(`..${sep}`))
-      if (!inside) {
-        out[rel] = false
-        continue
-      }
-      try {
-        const stat = await fs.stat(target)
-        out[rel] = stat.isFile()
-      } catch {
-        out[rel] = false
-      }
-    }
-    return out
+  ipcMain.handle('export:resolveImage', async (_event, src: string, baseDir?: string | null) => {
+    return resolveImageToDataUri(src, baseDir)
   })
 
   ipcMain.handle('preview:open', async (_event, html: string, baseDir?: string | null): Promise<PreviewResult> => {

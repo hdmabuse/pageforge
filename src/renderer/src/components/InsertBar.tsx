@@ -7,8 +7,7 @@ const TAB_HINTS: Record<string, string> = {
   forms: 'Formulários, campos de texto, botões, listas e caixas de seleção',
   text: 'Títulos, parágrafos, listas e caracteres especiais',
   html: 'Linha horizontal, metadados, quadros e scripts',
-  media: 'Flash, Shockwave, applets Java, plug-ins, vídeo e áudio HTML5',
-  application: 'Elementos dinâmicos ligados a banco de dados (PHP, ASP, ColdFusion)'
+  media: 'Flash, Shockwave, applets Java, plug-ins, vídeo e áudio HTML5'
 }
 
 export function InsertBar(): React.JSX.Element {

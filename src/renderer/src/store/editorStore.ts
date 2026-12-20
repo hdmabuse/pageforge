@@ -6,6 +6,14 @@ import { applyToElement } from '../lib/htmlDom'
 import { applySplices, diffSplice, type SpliceEdit } from '../lib/diff'
 import { dirname, joinPath, uid } from '../lib/util'
 import { newDocumentHtml } from '../lib/templates'
+import {
+  htmlToMarkdown,
+  isMarkdownPath,
+  markdownTitleFor,
+  markdownToHtmlDocument,
+  stripExtension
+} from '../lib/markdown'
+import { buildSingleFileHtml } from '../lib/exportHtml'
 
 export type ViewMode = 'design' | 'code' | 'split'
 export type FocusArea = 'design' | 'code'
@@ -21,7 +29,7 @@ export type PanelId =
   | 'frames'
   | 'results'
 
-export type InsertTabId = 'common' | 'layout' | 'forms' | 'text' | 'html' | 'media' | 'application'
+export type InsertTabId = 'common' | 'layout' | 'forms' | 'text' | 'html' | 'media'
 
 export interface ElementSelection {
   /** Incrementado a cada nova seleção para forçar atualização de consumidores. */
@@ -47,6 +55,8 @@ export interface DocTab {
   id: string
   title: string
   filePath: string | null
+  /** Formato do arquivo salvo em disco: HTML (página isolada) ou Markdown. */
+  sourceFormat: 'html' | 'markdown'
   html: string
   savedHtml: string
   viewMode: ViewMode
@@ -147,8 +157,6 @@ export interface EditorState {
   recording: RecordingState | null
   commands: SavedCommand[]
 
-  siteFolder: string | null
-  siteFiles: string[]
   recentFiles: string[]
 
   status: string
@@ -182,11 +190,14 @@ export interface EditorState {
   setActiveTab(id: string): void
   openFile(): Promise<void>
   openFileFromPath(filePath: string): Promise<void>
+  /** Salva a aba ativa: grava HTML se o arquivo for .html/.htm, ou Markdown se for .md/.markdown. */
   saveActive(): Promise<boolean>
   saveActiveAs(): Promise<boolean>
+  /** Exporta o documento ativo como um único arquivo HTML autocontido (imagens em data URI). */
+  exportSingleFileHtml(): Promise<void>
+  /** Exporta o documento ativo como Markdown (GFM). */
+  exportMarkdown(): Promise<void>
   previewActive(): Promise<void>
-  chooseSiteFolder(): Promise<void>
-  refreshSiteFiles(): Promise<void>
 
   // ---- interface ----
   setInsertTab(tab: InsertTabId): void
@@ -247,19 +258,27 @@ function refreshSnapshot(sel: ElementSelection, html: string): ElementSelection 
   }
 }
 
-function createTabRecord(init: { title: string; html: string; filePath?: string | null; viewMode?: ViewMode }): DocTab {
+function createTabRecord(init: {
+  title: string
+  html: string
+  filePath?: string | null
+  viewMode?: ViewMode
+  sourceFormat?: 'html' | 'markdown'
+}): DocTab {
   const id = uid('tab')
+  const filePath = init.filePath ?? null
   const entry: HistoryEntry = {
     id: uid('h'),
-    label: init.filePath ? 'Abrir documento' : 'Nova página',
+    label: filePath ? (isMarkdownPath(filePath) ? 'Abrir Markdown' : 'Abrir documento') : 'Nova página',
     html: init.html,
     at: Date.now(),
-    icon: init.filePath ? 'open' : 'new'
+    icon: filePath ? 'open' : 'new'
   }
   return {
     id,
     title: init.title,
-    filePath: init.filePath ?? null,
+    filePath,
+    sourceFormat: init.sourceFormat ?? (filePath && isMarkdownPath(filePath) ? 'markdown' : 'html'),
     html: init.html,
     savedHtml: init.html,
     viewMode: init.viewMode ?? 'design',
@@ -338,8 +357,6 @@ export const useStore = create<EditorState>((set, get) => {
     results: null,
     recording: null,
     commands: [],
-    siteFolder: null,
-    siteFiles: [],
     recentFiles: [],
     status: 'Pronto',
     statusNonce: 0,
@@ -658,7 +675,10 @@ export const useStore = create<EditorState>((set, get) => {
       const bridge = api()
       if (!bridge) return false
       const htmlToSave = tab.html
-      const res = await bridge.saveFile(tab.filePath, htmlToSave)
+      const asMarkdown = isMarkdownPath(tab.filePath)
+      // Arquivos .md/.markdown são gravados de volta em Markdown; os demais, em HTML.
+      const contentToSave = asMarkdown ? htmlToMarkdown(htmlToSave) : htmlToSave
+      const res = await bridge.saveFile(tab.filePath, contentToSave)
       if (!res.ok) {
         get().statusMessage(`Falha ao salvar: ${res.error ?? 'erro desconhecido'}`)
         return false
@@ -666,10 +686,17 @@ export const useStore = create<EditorState>((set, get) => {
       const after = get()
       set({
         tabs: after.tabs.map((t) =>
-          t.id === tab.id ? { ...t, savedHtml: htmlToSave, title: baseName(tab.filePath as string) } : t
+          t.id === tab.id
+            ? {
+                ...t,
+                savedHtml: htmlToSave,
+                title: baseName(tab.filePath as string),
+                sourceFormat: asMarkdown ? 'markdown' : 'html'
+              }
+            : t
         ),
         recentFiles: addRecent(after.recentFiles, tab.filePath),
-        status: `Salvo: ${tab.filePath}`,
+        status: `Salvo${asMarkdown ? ' (Markdown)' : ''}: ${tab.filePath}`,
         statusNonce: after.statusNonce + 1
       })
       return true
@@ -681,22 +708,41 @@ export const useStore = create<EditorState>((set, get) => {
       if (!tab) return false
       const bridge = api()
       if (!bridge) return false
-      const defaultPath = tab.filePath ?? (state.siteFolder ? joinPath(state.siteFolder, tab.title) : tab.title)
+      const preferMarkdown =
+        tab.sourceFormat === 'markdown' || isMarkdownPath(tab.filePath ?? '') || isMarkdownPath(tab.title)
+      const defaultPath =
+        tab.filePath ??
+        (preferMarkdown ? `${stripExtension(baseName(tab.title)) || 'documento'}.md` : tab.title)
+      const chosen = await bridge.chooseSavePath(defaultPath, preferMarkdown ? 'markdown' : 'html', tab.title)
+      if (chosen.canceled) return false
+      if (chosen.error || !chosen.filePath) {
+        get().statusMessage(`Falha ao salvar: ${chosen.error ?? 'erro desconhecido'}`)
+        return false
+      }
+      const savedPath = chosen.filePath
+      const asMarkdown = isMarkdownPath(savedPath)
       const htmlToSave = tab.html
-      const res = await bridge.saveFileAs(defaultPath, htmlToSave, tab.title)
-      if (res.canceled) return false
-      if (res.error || !res.filePath) {
+      const contentToSave = asMarkdown ? htmlToMarkdown(htmlToSave) : htmlToSave
+      const res = await bridge.saveFile(savedPath, contentToSave)
+      if (!res.ok) {
         get().statusMessage(`Falha ao salvar: ${res.error ?? 'erro desconhecido'}`)
         return false
       }
-      const savedPath = res.filePath
       const after = get()
       set({
         tabs: after.tabs.map((t) =>
-          t.id === tab.id ? { ...t, filePath: savedPath, savedHtml: htmlToSave, title: baseName(savedPath) } : t
+          t.id === tab.id
+            ? {
+                ...t,
+                filePath: savedPath,
+                savedHtml: htmlToSave,
+                title: baseName(savedPath),
+                sourceFormat: asMarkdown ? 'markdown' : 'html'
+              }
+            : t
         ),
         recentFiles: addRecent(after.recentFiles, savedPath),
-        status: `Salvo: ${savedPath}`,
+        status: `Salvo${asMarkdown ? ' (Markdown)' : ''}: ${savedPath}`,
         statusNonce: after.statusNonce + 1
       })
       return true
@@ -707,29 +753,89 @@ export const useStore = create<EditorState>((set, get) => {
       const tab = activeTabOf(state)
       const bridge = api()
       if (!tab || !bridge) return
-      const baseDir = tab.filePath ? dirname(tab.filePath) : state.siteFolder
+      const baseDir = tab.filePath ? dirname(tab.filePath) : null
       const res = await bridge.previewHtml(tab.html, baseDir)
       if (!res.ok) state.statusMessage(`Não foi possível abrir a visualização: ${res.error ?? 'erro'}`)
       else state.statusMessage('Documento aberto no navegador padrão para visualização.')
     },
 
-    chooseSiteFolder: async () => {
+    exportSingleFileHtml: async () => {
+      const state = get()
+      const tab = activeTabOf(state)
       const bridge = api()
-      if (!bridge) return
-      const res = await bridge.openFolder()
-      if (res.canceled || !res.folder) return
-      set({ siteFolder: res.folder })
-      await get().refreshSiteFiles()
-      get().statusMessage(`Pasta do site: ${res.folder}`)
+      if (!tab || !bridge) return
+      state.statusMessage('Preparando HTML único (embutindo imagens)…')
+      const baseDir = tab.filePath ? dirname(tab.filePath) : null
+      const result = await buildSingleFileHtml(tab.html, async (src) => {
+        try {
+          const resolved = await bridge.resolveImage(src, baseDir)
+          return resolved.ok && resolved.dataUri ? resolved.dataUri : null
+        } catch {
+          return null
+        }
+      })
+      const baseNoExt = stripExtension(baseName(tab.filePath ?? tab.title)) || 'documento'
+      const suggested = `${baseNoExt}.single.html`
+      const defaultPath = tab.filePath ? joinPath(dirname(tab.filePath), suggested) : suggested
+      const chosen = await bridge.chooseSavePath(defaultPath, 'html', suggested)
+      if (chosen.canceled || !chosen.filePath) {
+        get().statusMessage('Exportação em HTML único cancelada.')
+        return
+      }
+      const saved = await bridge.saveFile(chosen.filePath, result.html)
+      if (!saved.ok) {
+        get().statusMessage(`Falha ao exportar HTML único: ${saved.error ?? 'erro desconhecido'}`)
+        return
+      }
+      const after = get()
+      const embeddedText = `${result.embeddedCount} imagem(ns) embutida(s)`
+      const failedText = result.failed.length > 0 ? `, ${result.failed.length} não embutida(s)` : ''
+      const summary = `HTML único exportado (${embeddedText}${failedText}): ${chosen.filePath}`
+      if (result.failed.length > 0) {
+        const items: ResultItem[] = result.failed.map((f) => ({
+          id: uid('r'),
+          severity: 'warning',
+          message: `Imagem não embutida: ${f.src}`,
+          detail: f.error
+        }))
+        set({
+          status: summary,
+          statusNonce: after.statusNonce + 1,
+          results: {
+            kind: 'info',
+            title: 'Exportação em HTML único',
+            summary: `${embeddedText}; ${result.failed.length} imagem(ns) não puderam ser embutidas e mantiveram o caminho original.`,
+            items
+          },
+          dockOpen: after.floatingPanels.results ? after.dockOpen : true,
+          openPanels: { ...after.openPanels, results: true }
+        })
+      } else {
+        set({ status: summary, statusNonce: after.statusNonce + 1 })
+      }
     },
 
-    refreshSiteFiles: async () => {
+    exportMarkdown: async () => {
+      const state = get()
+      const tab = activeTabOf(state)
       const bridge = api()
-      const folder = get().siteFolder
-      if (!bridge || !folder) return
-      const res = await bridge.listFiles(folder)
-      set({ siteFiles: res.ok ? res.files : [] })
-      if (!res.ok) get().statusMessage(`Não foi possível listar a pasta do site: ${res.error ?? ''}`)
+      if (!tab || !bridge) return
+      const markdown = htmlToMarkdown(tab.html)
+      const baseNoExt = stripExtension(baseName(tab.filePath ?? tab.title)) || 'documento'
+      const suggested = `${baseNoExt}.md`
+      const defaultPath = tab.filePath ? joinPath(dirname(tab.filePath), suggested) : suggested
+      const chosen = await bridge.chooseSavePath(defaultPath, 'markdown', suggested)
+      if (chosen.canceled || !chosen.filePath) {
+        get().statusMessage('Exportação em Markdown cancelada.')
+        return
+      }
+      const saved = await bridge.saveFile(chosen.filePath, markdown)
+      if (!saved.ok) {
+        get().statusMessage(`Falha ao exportar Markdown: ${saved.error ?? 'erro desconhecido'}`)
+        return
+      }
+      const after = get()
+      set({ status: `Markdown exportado: ${chosen.filePath}`, statusNonce: after.statusNonce + 1 })
     },
 
     // ---------- interface ----------
@@ -827,10 +933,15 @@ export const useStore = create<EditorState>((set, get) => {
                 .map((h) => ({ ...h, id: uid('h'), coalesceKey: undefined }))
             : [{ id: uid('h'), label: 'Sessão restaurada', html: t.html, at: Date.now() }]
           const idx = Math.max(0, Math.min(t.historyIndex ?? history.length - 1, history.length - 1))
+          const restoredPath = typeof t.filePath === 'string' ? t.filePath : null
           tabs.push({
             id: uid('tab'),
             title: typeof t.title === 'string' ? t.title : 'Sem título',
-            filePath: typeof t.filePath === 'string' ? t.filePath : null,
+            filePath: restoredPath,
+            sourceFormat:
+              t.sourceFormat === 'markdown' || (restoredPath !== null && isMarkdownPath(restoredPath))
+                ? 'markdown'
+                : 'html',
             html: t.html,
             savedHtml: typeof t.savedHtml === 'string' ? t.savedHtml : t.html,
             viewMode: t.viewMode === 'code' || t.viewMode === 'split' ? t.viewMode : 'design',
@@ -846,7 +957,6 @@ export const useStore = create<EditorState>((set, get) => {
           tabs: restoredTabs,
           activeTabId: restoredTabs[activeIdx]?.id ?? restoredTabs[0].id,
           recentFiles: Array.isArray(raw.recentFiles) ? raw.recentFiles.filter((x) => typeof x === 'string') : [],
-          siteFolder: typeof raw.siteFolder === 'string' ? raw.siteFolder : null,
           openPanels: { ...DEFAULT_OPEN_PANELS, ...(raw.openPanels ?? {}) },
           dockOpen: raw.dockOpen !== false,
           commands: Array.isArray(raw.commands)
@@ -854,7 +964,6 @@ export const useStore = create<EditorState>((set, get) => {
             : [],
           hydrated: true
         })
-        if (typeof raw.siteFolder === 'string') void get().refreshSiteFiles()
       } catch {
         set({ hydrated: true })
       }
@@ -878,15 +987,23 @@ function openPath(filePath: string, content: string): void {
     useStore.setState({ activeTabId: existing.id, recentFiles: addRecent(state.recentFiles, filePath) })
     return
   }
-  const tab = createTabRecord({ title: baseName(filePath), html: content, filePath, viewMode: 'design' })
+  const markdown = isMarkdownPath(filePath)
+  // Arquivos Markdown são convertidos em HTML limpo para edição visual; ao salvar, voltam a ser Markdown.
+  const html = markdown ? markdownToHtmlDocument(content, markdownTitleFor(filePath)) : content
+  const tab = createTabRecord({
+    title: baseName(filePath),
+    html,
+    filePath,
+    viewMode: 'design',
+    sourceFormat: markdown ? 'markdown' : 'html'
+  })
   useStore.setState({
     tabs: [...state.tabs, tab],
     activeTabId: tab.id,
     recentFiles: addRecent(state.recentFiles, filePath),
-    status: `Aberto: ${filePath}`,
+    status: markdown ? `Aberto (Markdown convertido para edição): ${filePath}` : `Aberto: ${filePath}`,
     statusNonce: state.statusNonce + 1
   })
-  // Se a aba ativa anterior era um "Sem título" intocado, mantém (o usuário pode fechar depois).
 }
 
 // ---------------------------------------------------------------------------
@@ -896,6 +1013,7 @@ function openPath(filePath: string, content: string): void {
 interface PersistedTab {
   title: string
   filePath: string | null
+  sourceFormat: 'html' | 'markdown'
   html: string
   savedHtml: string
   viewMode: ViewMode
@@ -908,7 +1026,6 @@ interface PersistedTab {
 export interface PersistedState {
   tabs: PersistedTab[]
   recentFiles: string[]
-  siteFolder: string | null
   openPanels: Record<PanelId, boolean>
   dockOpen: boolean
   commands: SavedCommand[]
@@ -923,6 +1040,7 @@ export function getPersistedState(): PersistedState {
       return {
         title: t.title,
         filePath: t.filePath,
+        sourceFormat: t.sourceFormat,
         html: t.html,
         savedHtml: t.savedHtml,
         viewMode: t.viewMode,
@@ -933,7 +1051,6 @@ export function getPersistedState(): PersistedState {
       }
     }),
     recentFiles: s.recentFiles,
-    siteFolder: s.siteFolder,
     openPanels: s.openPanels,
     dockOpen: s.dockOpen,
     commands: s.commands.map((c) => ({ ...c, edits: c.edits.slice(0, 4000) }))

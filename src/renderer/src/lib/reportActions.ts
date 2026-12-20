@@ -19,21 +19,6 @@ function safeDecode(value: string): string {
   }
 }
 
-/** Resolve um caminho relativo (ou iniciado por /) em relação à pasta do documento dentro da pasta do site. */
-function resolveSitePath(docDirRel: string, clean: string): string | null {
-  const parts = clean.startsWith('/') ? [] : docDirRel.split('/').filter(Boolean)
-  for (const seg of clean.replace(/^\/+/, '').split('/')) {
-    if (!seg || seg === '.') continue
-    if (seg === '..') {
-      if (parts.length === 0) return null
-      parts.pop()
-    } else {
-      parts.push(seg)
-    }
-  }
-  return parts.join('/')
-}
-
 export function runSearchReport(query: string, options: SearchOptions = {}): void {
   const st = useStore.getState()
   const tab = activeTabOf(st)
@@ -61,19 +46,17 @@ export function runCompatReport(): void {
   st.statusMessage(`Compatibilidade: ${outcome.summary}`)
 }
 
-let linkRunId = 0
-
-export async function runLinksReport(): Promise<void> {
-  const runId = ++linkRunId
-  const st0 = useStore.getState()
-  const tab = activeTabOf(st0)
+/**
+ * Verificação de links do documento isolado:
+ *  - âncoras internas (`#id`) são conferidas no próprio documento;
+ *  - links externos (http/https, mailto, tel etc.) são apenas classificados;
+ *  - links relativos/locais são listados como não verificados (não há gestão de sites/servidores).
+ */
+export function runLinksReport(): void {
+  const st = useStore.getState()
+  const tab = activeTabOf(st)
   const html = tab.html
-  finish({
-    kind: 'links',
-    title: 'Verificação de links',
-    summary: st0.siteFolder ? 'Verificando links…' : 'Analisando links…',
-    items: []
-  })
+  finish({ kind: 'links', title: 'Verificação de links', summary: 'Analisando links…', items: [] })
 
   const refs = collectLinks(html)
   const ids = new Set<string>()
@@ -81,29 +64,12 @@ export async function runLinksReport(): Promise<void> {
   let im: RegExpExecArray | null
   while ((im = idRe.exec(html)) !== null) ids.add(im[1])
 
-  const siteFolder = st0.siteFolder
-  const bridge = typeof window !== 'undefined' ? window.pageforge : null
-  let docDirRel = ''
-  if (siteFolder && tab.filePath) {
-    const norm = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
-    const sf = norm(siteFolder)
-    const fp = norm(tab.filePath)
-    if (fp.toLowerCase().startsWith(`${sf.toLowerCase()}/`)) {
-      const rel = fp.slice(sf.length + 1)
-      const idx = rel.lastIndexOf('/')
-      docDirRel = idx >= 0 ? rel.slice(0, idx) : ''
-    }
-  }
-  const canCheckLocal = !!(siteFolder && tab.filePath && bridge)
-
   const out: ResultItem[] = []
-  const pending: Array<{ item: ResultItem; target: string }> = []
-
   for (const ref of refs) {
     const value = ref.value.trim()
     const line = ref.offset != null ? lineColumnAt(html, ref.offset).line : undefined
-    const mk = (severity: ResultItem['severity'], message: string, detail?: string): ResultItem => {
-      const it: ResultItem = {
+    const mk = (severity: ResultItem['severity'], message: string, detail?: string): void => {
+      out.push({
         id: uid('r'),
         severity,
         message,
@@ -112,9 +78,7 @@ export async function runLinksReport(): Promise<void> {
         length: ref.length,
         path: ref.path,
         line
-      }
-      out.push(it)
-      return it
+      })
     }
     const where = `<${ref.tag} ${ref.attr}>`
 
@@ -159,56 +123,16 @@ export async function runLinksReport(): Promise<void> {
       mk('info', `Esquema externo em ${where}: ${value}`, 'Não verificado.')
       continue
     }
-
-    // Link local (relativo ou a partir da raiz do site).
-    if (!canCheckLocal || !bridge) {
-      mk(
-        'info',
-        `Link local em ${where}: ${value}`,
-        'Para verificar links locais, salve o documento e escolha a pasta do site (Site › Abrir pasta do site…).'
-      )
-      continue
-    }
-    const clean = value.split('#')[0].split('?')[0]
-    if (!clean) {
-      mk('info', `Link local em ${where}: ${value}`, 'Não verificado.')
-      continue
-    }
-    const target = resolveSitePath(docDirRel, safeDecode(clean))
-    if (target === null) {
-      mk('warning', `Link local em ${where} aponta para fora da pasta do site: ${value}`)
-      continue
-    }
-    const it = mk('info', `Link local em ${where}: ${value}`, `Verificando ${target}…`)
-    pending.push({ item: it, target })
+    mk(
+      'info',
+      `Link local em ${where}: ${value}`,
+      'Links relativos/locais não são verificados: o PageForge edita páginas isoladas e não gerencia sites ou servidores.'
+    )
   }
 
-  if (pending.length > 0 && bridge && siteFolder) {
-    const targets = Array.from(new Set(pending.map((p) => p.target)))
-    let checkResult: Record<string, boolean> = {}
-    try {
-      checkResult = await bridge.checkLocalLinks(siteFolder, targets)
-    } catch {
-      checkResult = {}
-    }
-    if (runId !== linkRunId) return
-    for (const p of pending) {
-      const exists = !!checkResult[p.target]
-      const label = p.item.message.replace(/^Link local em /, '')
-      if (exists) {
-        p.item.severity = 'ok'
-        p.item.message = `Arquivo local encontrado: ${label}`
-        p.item.detail = `Caminho na pasta do site: ${p.target}`
-      } else {
-        p.item.severity = 'error'
-        p.item.message = `Arquivo não encontrado: ${label}`
-        p.item.detail = `Procurado em: ${p.target || '(raiz da pasta do site)'}`
-      }
-    }
-  }
-
-  const rank: Record<ResultItem['severity'], number> = { error: 0, warning: 1, info: 2, ok: 3 }
-  out.sort((a, b) => rank[a.severity] - rank[b.severity] || (a.offset ?? 0) - (b.offset ?? 0))
+  // Ordem de severidade: erro (0) → aviso (1) → info (2) → ok (3).
+  const order: Record<ResultItem['severity'], number> = { error: 0, warning: 1, info: 2, ok: 3 }
+  out.sort((a, b) => order[a.severity] - order[b.severity] || (a.offset ?? 0) - (b.offset ?? 0))
   const count = (sev: ResultItem['severity']): number => out.filter((i) => i.severity === sev).length
   const errors = count('error')
   const warnings = count('warning')
@@ -226,13 +150,11 @@ export async function runLinksReport(): Promise<void> {
   const parts = [
     `${refs.length} referência${refs.length === 1 ? '' : 's'}`,
     `${oks} ok`,
-    `${errors} com problema`,
     `${warnings} aviso${warnings === 1 ? '' : 's'}`,
-    `${infos} não verificado${infos === 1 ? '' : 's'}`
+    `${infos} não verificado${infos === 1 ? '' : 's'}`,
+    `${errors} com problema`
   ]
-  const summary = `${parts.join(' · ')}${truncated ? ' (exibindo os primeiros 400 resultados)' : ''}${
-    canCheckLocal ? '' : ' — escolha a pasta do site e salve o documento para verificar arquivos locais'
-  }.`
+  const summary = `${parts.join(' · ')}${truncated ? ' (exibindo os primeiros 400 resultados)' : ''}. Âncoras internas são conferidas no documento; links relativos/locais e externos são apenas classificados.`
   finish({ kind: 'links', title: 'Verificação de links', summary, items })
-  useStore.getState().statusMessage(`Verificação de links: ${summary}`)
+  useStore.getState().statusMessage(`Verificação de links: ${parts.join(' · ')}.`)
 }
