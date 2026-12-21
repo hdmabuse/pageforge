@@ -25,12 +25,12 @@ export default function App(): React.JSX.Element {
       if (timer != null) window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         timer = null
-        if (useStore.getState().hydrated) void window.pageforge?.saveState(getPersistedState())
+        if (useStore.getState().hydrated) void window.mimeo?.saveState(getPersistedState())
       }, 800)
     }
     const unsub = useStore.subscribe(schedule)
     const flush = (): void => {
-      if (useStore.getState().hydrated) void window.pageforge?.saveState(getPersistedState())
+      if (useStore.getState().hydrated) void window.mimeo?.saveState(getPersistedState())
     }
     window.addEventListener('beforeunload', flush)
     const onVisibility = (): void => {
@@ -113,7 +113,7 @@ export default function App(): React.JSX.Element {
     return (
       <div className="loading-screen">
         <span className="brand-mark">PF</span>
-        <div style={{ fontWeight: 650, fontSize: 15, color: 'var(--text)' }}>PageForge</div>
+        <div style={{ fontWeight: 650, fontSize: 15, color: 'var(--text)' }}>Mimeo</div>
         <div style={{ fontSize: 12 }}>Preparando o editor…</div>
       </div>
     )

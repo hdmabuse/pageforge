@@ -1,4 +1,4 @@
-/** Contrato da API exposta pelo preload ao renderer (window.pageforge). */
+/** Contrato da API exposta pelo preload ao renderer (window.mimeo). */
 
 export interface OpenFileResult {
   canceled: boolean
@@ -39,7 +39,7 @@ export interface ResolveImageResult {
   error?: string
 }
 
-export interface PageForgeApi {
+export interface MimeoApi {
   info(): Promise<AppInfo>
   openFile(): Promise<OpenFileResult>
   readFile(filePath: string): Promise<{ ok: boolean; content?: string; error?: string }>

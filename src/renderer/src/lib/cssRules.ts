@@ -21,7 +21,7 @@ function ensureScratch(): HTMLStyleElement | null {
   if (!scratchEl || !scratchEl.isConnected) {
     scratchEl = document.createElement('style')
     scratchEl.setAttribute('media', 'not all')
-    scratchEl.setAttribute('data-pageforge', 'scratch')
+    scratchEl.setAttribute('data-mimeo', 'scratch')
     document.head.appendChild(scratchEl)
   }
   return scratchEl
@@ -32,7 +32,7 @@ function ensureValidator(): HTMLStyleElement | null {
   if (!validatorEl || !validatorEl.isConnected) {
     validatorEl = document.createElement('style')
     validatorEl.setAttribute('media', 'not all')
-    validatorEl.setAttribute('data-pageforge', 'validator')
+    validatorEl.setAttribute('data-mimeo', 'validator')
     document.head.appendChild(validatorEl)
   }
   return validatorEl

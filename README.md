@@ -1,10 +1,10 @@
-# PageForge
+# Mimeo
 
 Editor **desktop** para **páginas HTML isoladas** e **arquivos Markdown**, para **Linux, Windows e macOS**. Tem modos **Design**, **Código** e **Dividido**, lê `.md` e exporta tanto **Markdown** quanto um **HTML único** (um só arquivo com texto e imagens embutidas, limpo e fácil de ler por pessoas e LLMs).
 
 Construído com **Electron + React + TypeScript**. Não faz gestão de sites nem de servidores: abre, edita, visualiza e exporta documentos isolados.
 
-> **Independência:** PageForge é um projeto de código aberto, sem qualquer vínculo com a Adobe Inc. “Dreamweaver” é marca registrada da Adobe Inc.; nenhum código, ícone, recurso ou ativo proprietário dessa empresa é utilizado aqui.
+> **Independência:** Mimeo é um projeto de código aberto, sem qualquer vínculo com a Adobe Inc. “Dreamweaver” é marca registrada da Adobe Inc.; nenhum código, ícone, recurso ou ativo proprietário dessa empresa é utilizado aqui.
 
 ---
 
@@ -46,7 +46,7 @@ Dock à direita; cada painel pode ser aberto em janela flutuante arrastável/red
 - **Resultados:** busca no código (texto ou regex), validação estrutural de HTML, verificação de links e compatibilidade com navegadores. Na verificação de links, âncoras internas (`#id`) são conferidas no documento; links externos e relativos/locais são apenas classificados como não verificados (não há verificação contra uma pasta de site). Clicar em um resultado leva ao trecho no editor.
 
 ### 5. Markdown: abrir e exportar
-- **Abrir `.md` / `.markdown` / `.mdown` / `.mkd`:** o Markdown (GFM) é convertido com `marked` em um documento HTML limpo e editável no PageForge. A aba mostra um selo **MD** e o status bar indica **Markdown**.
+- **Abrir `.md` / `.markdown` / `.mdown` / `.mkd`:** o Markdown (GFM) é convertido com `marked` em um documento HTML limpo e editável no Mimeo. A aba mostra um selo **MD** e o status bar indica **Markdown**.
 - **Salvar (Ctrl+S):** se o arquivo for `.md`/`.markdown`, o conteúdo é convertido de volta para Markdown e gravado no mesmo arquivo; se for `.html`/`.htm`, é gravado como HTML. **Salvar como…** decide o formato pela extensão escolhida (`.md` → Markdown; `.html` → HTML).
 - **Exportar como Markdown…** (menu *Arquivo*, ou *Exportar como Markdown*): gera um `.md` GFM com `turndown` + `turndown-plugin-gfm` — títulos ATX (`#`), listas com `-`, tabelas GFM, `**negrito**`, `*itálico*`, `~~riscado~~`, blocos de código cercados com linguagem, citações e imagens `![alt](src)`. Imagens em data URI permanecem como estão; caminhos relativos permanecem relativos.
 - **Exportar como HTML único…** (botão **Exportar HTML** na barra do documento ou menu *Arquivo*): gera um só arquivo `.html` autocontido, descrito a seguir.
@@ -98,7 +98,7 @@ Múltiplas abas com indicação de alterações não salvas; restauração da se
 ```
 src/
   main/index.ts              processo principal: janela, IPC (abrir/salvar, escolher caminho, resolver imagens, preview, sessão)
-  preload/index.ts           contextBridge → window.pageforge
+  preload/index.ts           contextBridge → window.mimeo
   shared/api.ts              contrato tipado da API
   renderer/
     index.html
@@ -172,14 +172,14 @@ Configuração em `electron-builder.yml`, sempre a partir de `npm run build`:
 
 | Plataforma | Comando | Artefatos em `release/` |
 | --- | --- | --- |
-| Linux | `npm run dist:linux` | `PageForge-<versão>-x86_64.AppImage` e `PageForge-<versão>-amd64.deb` |
-| Windows | `npm run dist:win` | `PageForge-<versão>-setup-x64.exe` (NSIS) |
+| Linux | `npm run dist:linux` | `Mimeo-<versão>-x86_64.AppImage` e `Mimeo-<versão>-amd64.deb` |
+| Windows | `npm run dist:win` | `Mimeo-<versão>-setup-x64.exe` (NSIS) |
 | macOS | `npm run dist:mac` | `.dmg` e `.zip` para Intel (`x64`) e Apple Silicon (`arm64`) |
 | Todos (no OS atual) | `npm run dist` | conforme a plataforma |
 
 - **Assinatura:** builds sem assinatura por padrão (SmartScreen no Windows; no macOS use menu de contexto → Abrir ou Ajustes → Privacidade e Segurança). Para distribuição pública, configure `CSC_LINK`/`CSC_KEY_PASSWORD` e as credenciais da Apple no ambiente.
 - **CI multi-OS:** `.github/workflows/build.yml` roda `typecheck`, testes e empacotamento em `ubuntu-latest`, `windows-latest` e `macos-latest`, com argumentos explícitos de arquitetura (`--x64`, `--arm64` no macOS), e publica os artefatos.
-- O repositório é publicado em https://github.com/hdmabuse/pageforge (tag `v0.1.0` corresponde à versão anterior, com gestão de sites e aba Aplicativo; a versão atual é `0.2.0`).
+- O repositório é publicado em https://github.com/hdmabuse/mimeo (tag `v0.1.0` corresponde à versão anterior, com gestão de sites e aba Aplicativo; a versão atual é `0.2.0`).
 
 ---
 

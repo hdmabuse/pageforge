@@ -34,7 +34,7 @@ export function markdownTitleFor(pathOrName: string): string {
 
 /**
  * Converte um texto Markdown em um documento HTML5 completo e limpo, pronto para
- * ser editado visualmente no PageForge.
+ * ser editado visualmente no Mimeo.
  */
 export function markdownToHtmlDocument(markdown: string, title: string): string {
   let body: string

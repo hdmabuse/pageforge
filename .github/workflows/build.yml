@@ -60,7 +60,7 @@ jobs:
       - name: Publicar artefatos
         uses: actions/upload-artifact@v4
         with:
-          name: pageforge-${{ matrix.platform }}-${{ github.sha }}
+          name: mimeo-${{ matrix.platform }}-${{ github.sha }}
           if-no-files-found: error
           path: |
             release/*.AppImage

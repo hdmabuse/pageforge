@@ -51,7 +51,7 @@ export function StatusBar(): React.JSX.Element {
           <MemoryStick size={12} /> UTF-8
         </span>
         <span title="Aplicação independente — não afiliada à Adobe">
-          <Radio size={12} /> PageForge
+          <Radio size={12} /> Mimeo
         </span>
       </div>
     </div>

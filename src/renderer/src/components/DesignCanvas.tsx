@@ -734,7 +734,7 @@ export function DesignCanvas(): React.JSX.Element {
           savedRangeRef.current = after.cloneRange()
         }
       } catch (err) {
-        console.warn('PageForge: falha ao inserir HTML no modo Design', err)
+        console.warn('Mimeo: falha ao inserir HTML no modo Design', err)
         return null
       }
       const value = serializeFrame()

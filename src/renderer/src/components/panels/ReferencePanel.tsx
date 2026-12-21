@@ -139,7 +139,7 @@ export function ReferencePanel(): React.JSX.Element {
               type="button"
               className="btn sm"
               title="Abrir a documentação completa no navegador padrão"
-              onClick={() => void window.pageforge?.openExternal(current.link as string)}
+              onClick={() => void window.mimeo?.openExternal(current.link as string)}
             >
               <ExternalLink size={12} /> Ver no navegador (MDN)
             </button>

@@ -1,6 +1,6 @@
 {
-  "name": "pageforge",
-  "productName": "PageForge",
+  "name": "mimeo",
+  "productName": "Mimeo",
   "version": "0.2.0",
   "description": "Editor de páginas HTML isoladas e arquivos Markdown (Design / Código / Dividido), com exportação em HTML único (imagens embutidas) ou Markdown.",
   "keywords": [
@@ -15,10 +15,10 @@
   ],
   "main": "./out/main/index.js",
   "author": {
-    "name": "PageForge Contributors",
-    "email": "pageforge@users.noreply.github.com"
+    "name": "Mimeo Contributors",
+    "email": "mimeo@users.noreply.github.com"
   },
-  "homepage": "https://github.com/pageforge/pageforge",
+  "homepage": "https://github.com/hdmabuse/mimeo",
   "license": "MIT",
   "private": true,
   "scripts": {
@@ -68,5 +68,11 @@
     "typescript": "~5.9.3",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "electron-winstaller@5.4.0": true
   }
 }

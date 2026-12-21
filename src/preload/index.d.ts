@@ -1,8 +1,8 @@
-import type { PageForgeApi } from '../shared/api'
+import type { MimeoApi } from '../shared/api'
 
 declare global {
   interface Window {
-    pageforge: PageForgeApi
+    mimeo: MimeoApi
   }
 }
 

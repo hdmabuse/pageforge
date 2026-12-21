@@ -107,7 +107,7 @@ export function MenuBar(): React.JSX.Element {
 
   useEffect(() => {
     if (helpModal === 'about' && !appInfo) {
-      void window.pageforge?.info().then(setAppInfo)
+      void window.mimeo?.info().then(setAppInfo)
     }
   }, [helpModal, appInfo])
 
@@ -374,7 +374,7 @@ export function MenuBar(): React.JSX.Element {
           },
           { label: 'Atalhos de teclado', icon: Keyboard, action: () => setHelpModal('shortcuts') },
           sep,
-          { label: 'Sobre o PageForge', icon: Info, action: () => setHelpModal('about') }
+          { label: 'Sobre o Mimeo', icon: Info, action: () => setHelpModal('about') }
         ]
       }
     ]
@@ -386,9 +386,9 @@ export function MenuBar(): React.JSX.Element {
   return (
     <>
       <nav className="menubar" ref={navRef} aria-label="Barra de menus">
-        <div className="brand" title="PageForge — editor HTML visual">
+        <div className="brand" title="Mimeo — editor HTML visual">
           <span className="brand-mark">PF</span>
-          <span>PageForge</span>
+          <span>Mimeo</span>
         </div>
         {menus.map((menu) => (
           <div className="menu-root" key={menu.id}>
@@ -476,11 +476,11 @@ export function MenuBar(): React.JSX.Element {
             if (e.target === e.currentTarget) setHelpModal(null)
           }}
         >
-          <div className="modal narrow" role="dialog" aria-modal="true" aria-label={helpModal === 'about' ? 'Sobre o PageForge' : 'Atalhos de teclado'}>
+          <div className="modal narrow" role="dialog" aria-modal="true" aria-label={helpModal === 'about' ? 'Sobre o Mimeo' : 'Atalhos de teclado'}>
             <div className="modal-head">
               <div className="modal-icon">{helpModal === 'about' ? <Info size={16} /> : <Keyboard size={16} />}</div>
               <div>
-                <h3 className="modal-title">{helpModal === 'about' ? 'Sobre o PageForge' : 'Atalhos de teclado'}</h3>
+                <h3 className="modal-title">{helpModal === 'about' ? 'Sobre o Mimeo' : 'Atalhos de teclado'}</h3>
                 <p className="modal-desc">
                   {helpModal === 'about'
                     ? 'Editor HTML visual independente, com modos Design, Código e Dividido.'
@@ -499,7 +499,7 @@ export function MenuBar(): React.JSX.Element {
                       PF
                     </span>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 15 }}>PageForge</div>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>Mimeo</div>
                       <div className="faint" style={{ fontSize: 11.5 }}>
                         Versão {appInfo?.version ?? '0.1.0'} · Licença MIT
                       </div>
@@ -516,7 +516,7 @@ export function MenuBar(): React.JSX.Element {
                     <dd>{appInfo?.node ?? '—'}</dd>
                   </dl>
                   <p className="panel-note" style={{ marginTop: 12 }}>
-                    PageForge é um projeto independente e de código aberto, inspirado nos editores visuais clássicos de
+                    Mimeo é um projeto independente e de código aberto, inspirado nos editores visuais clássicos de
                     páginas web. Não é afiliado, patrocinado ou endossado pela Adobe Inc. Dreamweaver é marca registrada
                     da Adobe Inc.; nenhum código, ícone ou recurso proprietário dessa empresa é utilizado aqui.
                   </p>

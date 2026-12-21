@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { PageForgeApi } from '../shared/api'
+import type { MimeoApi } from '../shared/api'
 
-const api: PageForgeApi = {
+const api: MimeoApi = {
   info: () => ipcRenderer.invoke('app:info'),
   openFile: () => ipcRenderer.invoke('file:open'),
   readFile: (filePath) => ipcRenderer.invoke('file:read', filePath),
@@ -20,4 +20,4 @@ const api: PageForgeApi = {
   }
 }
 
-contextBridge.exposeInMainWorld('pageforge', api)
+contextBridge.exposeInMainWorld('mimeo', api)

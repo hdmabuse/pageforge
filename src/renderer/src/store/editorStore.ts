@@ -311,8 +311,8 @@ export function activeTabOf(state: { tabs: DocTab[]; activeTabId: string }): Doc
 
 export const selectActiveTab = (s: EditorState): DocTab => activeTabOf(s)
 
-function api(): Window['pageforge'] | null {
-  return typeof window !== 'undefined' && window.pageforge ? window.pageforge : null
+function api(): Window['mimeo'] | null {
+  return typeof window !== 'undefined' && window.mimeo ? window.mimeo : null
 }
 
 const firstTab = createTabRecord({ title: 'Sem título 1.html', html: newDocumentHtml('Documento sem título 1') })

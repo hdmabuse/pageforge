@@ -126,7 +126,7 @@ export function runLinksReport(): void {
     mk(
       'info',
       `Link local em ${where}: ${value}`,
-      'Links relativos/locais não são verificados: o PageForge edita páginas isoladas e não gerencia sites ou servidores.'
+      'Links relativos/locais não são verificados: o Mimeo edita páginas isoladas e não gerencia sites ou servidores.'
     )
   }
 

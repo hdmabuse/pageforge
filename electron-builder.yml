@@ -1,6 +1,6 @@
-appId: com.pageforge.app
-productName: PageForge
-copyright: Copyright © 2026 PageForge Contributors
+appId: br.art.mabuse.mimeo
+productName: Mimeo
+copyright: Copyright © 2026 Mimeo Contributors
 
 directories:
   output: release
@@ -20,7 +20,7 @@ win:
       arch:
         - x64
   icon: build/icon.png
-  executableName: PageForge
+  executableName: Mimeo
 
 nsis:
   oneClick: false
@@ -28,8 +28,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: PageForge
-  uninstallDisplayName: PageForge ${version}
+  shortcutName: Mimeo
+  uninstallDisplayName: Mimeo ${version}
   artifactName: ${productName}-${version}-setup-${arch}.${ext}
 
 mac:
@@ -51,7 +51,7 @@ mac:
   artifactName: ${productName}-${version}-${arch}.${ext}
   darkModeSupport: true
   extendInfo:
-    NSHumanReadableCopyright: Copyright © 2026 PageForge Contributors
+    NSHumanReadableCopyright: Copyright © 2026 Mimeo Contributors
 
 dmg:
   title: ${productName} ${version}
@@ -67,21 +67,21 @@ linux:
         - x64
   icon: build/icon.png
   category: Development
-  maintainer: PageForge Contributors <pageforge@users.noreply.github.com>
+  maintainer: Mimeo Contributors <mimeo@users.noreply.github.com>
   synopsis: Editor HTML visual com modos Design, Código e Dividido
   description: >-
-    PageForge é um editor HTML WYSIWYG independente, inspirado nos editores visuais
+    Mimeo é um editor HTML WYSIWYG independente, inspirado nos editores visuais
     clássicos: edição visual (Design), código com realce de sintaxe (Código) e visão
     dividida sincronizada, com barra Inserir, Inspetor de Propriedades e painéis de
     Estilos CSS, Elementos AP, Comportamentos, Histórico, Referência, Inspetor de Tags,
     Frames e Resultados.
-  executableName: pageforge
+  executableName: mimeo
   desktop:
     entry:
-      Name: PageForge
+      Name: Mimeo
       Comment: Editor HTML visual (Design, Código e Dividido)
       Categories: Development;IDE;TextEditor;
-      StartupWMClass: PageForge
+      StartupWMClass: Mimeo
 
 appImage:
   artifactName: ${productName}-${version}-${arch}.${ext}

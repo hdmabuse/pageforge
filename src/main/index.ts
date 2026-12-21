@@ -23,7 +23,7 @@ function createWindow(): void {
     minHeight: 720,
     show: false,
     backgroundColor: '#14161b',
-    title: 'PageForge',
+    title: 'Mimeo',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -105,7 +105,7 @@ async function resolveImageToDataUri(src: string, baseDir?: string | null): Prom
           signal: controller.signal,
           headers: {
             Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8',
-            'User-Agent': 'PageForge/0.2'
+            'User-Agent': 'Mimeo/0.2'
           }
         })
         if (!response.ok) return { ok: false, error: `HTTP ${response.status}` }
@@ -247,7 +247,7 @@ function registerIpc(): void {
 
   ipcMain.handle('preview:open', async (_event, html: string, baseDir?: string | null): Promise<PreviewResult> => {
     try {
-      const dir = join(os.tmpdir(), 'pageforge-preview')
+      const dir = join(os.tmpdir(), 'mimeo-preview')
       await fs.mkdir(dir, { recursive: true })
       let doc = html
       if (baseDir) {
@@ -303,7 +303,7 @@ if (!gotLock) {
   })
 
   app.whenReady().then(() => {
-    app.setAppUserModelId('com.pageforge.app')
+    app.setAppUserModelId('br.art.mabuse.mimeo')
     if (process.platform === 'darwin') {
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
