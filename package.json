@@ -1,7 +1,7 @@
 {
   "name": "mimeo",
   "productName": "Mimeo",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Editor de páginas HTML isoladas e arquivos Markdown (Design / Código / Dividido), com exportação em HTML único (imagens embutidas) ou Markdown.",
   "keywords": [
     "html-editor",
